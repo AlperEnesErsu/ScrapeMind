@@ -693,9 +693,20 @@ yerli kelimeler için küçük bir **gövde** sözlüğü ("eksikliği" → defi
 kelime özgün hâli ve adaylarıyla bir OR grubu olur, gruplar AND'lenir:
 `(magnezyum OR magnesium) AND (bisglisinat OR bisglycinate)`. Yanlış aday neredeyse
 her zaman var olmayan bir kelimedir ve hiçbir şeyle eşleşmez, yani zararsızdır.
-Okunamayan kelime sorgudan **çıkarılır** (AND'lenirse OpenAlex sıfır döner) ve sayfada
-listelenir. Çevrilemeyen kelime sayısı çevrilenden fazlaysa sorgu İngilizce sayılır
-ve olduğu gibi aranır.
+Sözlük gövdeye önekle eşleşir (en uzun gövde önce), bu yüzden Türkçe ekler
+("mikrobiyotası", "karbonu", "hücresi") eşleşmeyi bozmaz; kısa kelimeler bir çekim eki
+soyulduktan sonra tam eşleşir ("genleri" → gene). Hiçbir kuralın çeviremediği ama
+İngilizcede de aynı yazılan kelimeler — büyük harfli ad ya da kısaltma ("Alzheimer",
+"CRISPR"), Yunan harfi, ilaç/bileşik sonekli kelime ("metformin") — sorguda olduğu gibi
+kalır. Gerisi sorgudan **çıkarılır** (AND'lenirse OpenAlex sıfır döner) ve sayfada
+listelenir. Sorguda Türkçe harf ya da bir sözlük eşleşmesi varsa sorgu Türkçe sayılır ve
+okunabilen kısmıyla aranır — olduğu gibi gönderilen Türkçe sorgu PubMed'den sıfır döner.
+Bu kanıt yoksa ve kelimelerin çoğu okunamıyorsa sorgu İngilizcedir, yazıldığı gibi aranır
+("combat stress training" yalnızca `-at` kuralına takılır).
+
+LLM'siz 15 sorguluk ölçümde (PR #157) Türkçe sorgulardan yazıldığı gibi gidenler 10'dan
+0'a indi; PubMed her Türkçe sorguda sonuç veriyor. OpenAlex özgün Türkçe kelimeyle de
+eşleştiği için Türkçe tezleri sıklıkla üst sıraya koyuyor.
 
 > NCBI ESpell denendi ve bırakıldı: "magnezyum bisglisinat" için
 > "magnesium bis glisinat" önerir, bu da iki kaynakta da sıfır sonuç verir.
