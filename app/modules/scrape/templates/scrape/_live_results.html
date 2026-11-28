@@ -1,0 +1,144 @@
+{# Live results partial — loaded into #live-results by live_search.html.
+   `reading` is a service.live_search.QueryReading; `results` LiveResult rows. #}
+{% if reading %}
+  {# The English wording is always shown and editable: a guess the user cannot
+     see is a guess they cannot fix. #}
+  <form method="get" action="{{ url_for('scrape.live_search') }}" class="card card-body py-2 mb-3 live-reading">
+    <input type="hidden" name="q" value="{{ reading.original }}">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <label class="small text-muted mb-0" for="live-en">{{ _('Searched in English as') }}</label>
+      <input type="text" name="en" id="live-en" value="{{ reading.english }}" maxlength="200"
+             class="form-control form-control-sm live-reading__input">
+      <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Search again') }}</button>
+    </div>
+    <div class="small text-muted mt-1">
+      {% if reading.method == 'rules' %}
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ _('Guessed from Turkish spelling rules, without an AI model — correct it if it looks wrong.') }}
+      {% elif reading.method == 'llm' %}
+        <i class="bi bi-stars me-1" aria-hidden="true"></i>{{ _('Translated by the AI model.') }}
+      {% elif reading.method in ('lexicon', 'stored') %}
+        <i class="bi bi-book me-1" aria-hidden="true"></i>{{ _('Translated with the built-in dictionary.') }}
+      {% elif reading.method == 'edited' %}
+        <i class="bi bi-pencil me-1" aria-hidden="true"></i>{{ _('Searched with your wording.') }}
+      {% else %}
+        {{ _('Searched as typed. If your topic is in Turkish and the results are off, write the English term here.') }}
+      {% endif %}
+      {% if reading.untranslated %}
+        <div class="mt-1 text-warning-emphasis">
+          <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ _('Left out, no English form found: %(words)s', words=reading.untranslated|join(', ')) }}
+        </div>
+      {% endif %}
+    </div>
+  </form>
+
+  {% for name, count in (per_source or {}).items() %}
+    {% if count == -1 %}
+      <div class="alert alert-warning py-2 small">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        {{ _('%(source)s could not be reached — results below are incomplete.',
+              source=_(source_meta.get(name, {}).get('label', name))) }}
+      </div>
+    {% endif %}
+  {% endfor %}
+
+  {% if results %}
+    <div class="small text-muted mb-2">{{ _('%(n)s papers found', n=results|length) }}</div>
+    {% for r in results %}
+      {% set p = r.payload %}
+      {# Links come from the sources' data and are rendered unsaved: only
+         http(s) reaches an href, never a `javascript:` URL. #}
+      {% set _web = ('http://', 'https://') %}
+      {% set _open = p.oa_url if (p.oa_url and p.oa_url.startswith(_web) and p.oa_status and p.oa_status != 'closed') else None %}
+      {% set _doi_url = 'https://doi.org/' ~ p.doi if p.doi else None %}
+      {% set _src_url = p.url if (p.url and p.url.startswith(_web)) else None %}
+      {% set _pubmed_url = r.urls.pubmed if (r.urls.pubmed and r.urls.pubmed.startswith(_web)) else None %}
+      <article class="paper-card mb-2">
+        <div class="paper-card__head">
+          {% for s in r.sources %}
+            {% set _meta = source_meta.get(s, {}) %}
+            <span class="badge source-badge source-{{ s }}">
+              {% if _meta.icon %}<i class="bi {{ _meta.icon }} me-1"></i>{% endif %}{{ _meta.label or s }}
+            </span>
+          {% endfor %}
+          {% if _open %}
+            <span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-unlock me-1"></i>{{ _('Open access') }}</span>
+          {% endif %}
+          {% if p.published_at %}<span class="small text-muted">· {{ p.published_at.year }}</span>{% endif %}
+          {% if p.cited_by_count is not none %}
+            <span class="small text-muted" title="{{ _('Citations reported by the source') }}">
+              <i class="bi bi-quote"></i>{{ p.cited_by_count }}
+            </span>
+          {% endif %}
+        </div>
+
+        {% set _title_href = _open or _doi_url or _src_url %}
+        {% if _title_href %}
+          <a href="{{ _title_href }}" class="paper-card__title" target="_blank" rel="noopener noreferrer" data-math>{{ p.title }}</a>
+        {% else %}
+          <span class="paper-card__title" data-math>{{ p.title }}</span>
+        {% endif %}
+
+        {% if p.authors %}
+          <div class="paper-card__authors small text-muted">
+            {{ p.authors[:3] | join(', ') }}{% if p.authors|length > 3 %} <span class="text-muted-2">+ {{ p.authors|length - 3 }} {{ _('more') }}</span>{% endif %}
+          </div>
+        {% endif %}
+
+        {% if p.abstract %}
+          <p class="paper-card__abstract small text-muted mb-1 text-truncate-3" id="live-abstract-{{ loop.index }}" data-math>{{ p.abstract }}</p>
+          {% if (p.abstract | length) > 200 %}
+            <button type="button" class="btn btn-link btn-xs p-0 text-decoration-none text-primary small mb-2 fs-xs"
+                    data-toggle-abstract="live-abstract-{{ loop.index }}" aria-expanded="false"
+                    data-label-more="{{ _('Show more') }}" data-label-less="{{ _('Show less') }}">
+              {{ _('Show more') }}
+            </button>
+          {% endif %}
+        {% else %}
+          <p class="small text-muted mb-1 fst-italic">{{ _('The source has no abstract for this paper.') }}</p>
+        {% endif %}
+
+        <div class="paper-card__foot flex-wrap">
+          {% if _open %}
+            <a class="small" href="{{ _open }}" target="_blank" rel="noopener noreferrer">
+              <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>{{ _('Read full text') }}
+            </a>
+          {% endif %}
+          {% if _doi_url %}
+            <a class="small" href="{{ _doi_url }}" target="_blank" rel="noopener noreferrer">
+              <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>{{ _('Publisher page (DOI)') }}
+            </a>
+          {% endif %}
+          {% if _pubmed_url %}
+            <a class="small" href="{{ _pubmed_url }}" target="_blank" rel="noopener noreferrer">
+              <i class="bi bi-heart-pulse me-1" aria-hidden="true"></i>PubMed
+            </a>
+          {% endif %}
+          <span class="ms-auto">
+            {% set _up_id = in_library.get(r.key) %}
+            {% if _up_id %}
+              {% set link = {'id': _up_id} %}
+              {% include 'scrape/_live_add.html' %}
+            {% else %}
+              <form class="m-0 live-add"
+                    hx-post="{{ url_for('scrape.live_search_add') }}"
+                    hx-target="this" hx-swap="outerHTML"
+                    method="post" action="{{ url_for('scrape.live_search_add') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="source" value="{{ p.source }}">
+                <input type="hidden" name="external_id" value="{{ p.external_id }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                  <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ _('Add to library') }}
+                  <span class="visually-hidden">— {{ p.title }}</span>
+                </button>
+              </form>
+            {% endif %}
+          </span>
+        </div>
+      </article>
+    {% endfor %}
+  {% else %}
+    <div class="text-muted small py-3">
+      <i class="bi bi-inbox me-1" aria-hidden="true"></i>{{ _('No papers found. Try the English term, or fewer words.') }}
+    </div>
+  {% endif %}
+{% endif %}

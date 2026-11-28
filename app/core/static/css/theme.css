@@ -1920,3 +1920,10 @@ code {
   border-inline-start-color: var(--brand-600);
   background: var(--brand-50);
 }
+
+/* On-demand topic search (scrape/live_search.html). The inputs grow to fill
+   the row and may shrink to nothing: a fixed width is what scrolls a page
+   sideways at 320px. A long DOI-less title is one unbroken token. */
+.live-search__input { flex: 1 1 16rem; min-width: 0; }
+.live-reading__input { flex: 1 1 14rem; min-width: 0; }
+.live-reading { overflow-wrap: anywhere; }

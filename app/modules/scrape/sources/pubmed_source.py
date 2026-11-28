@@ -121,9 +121,13 @@ def _parse_article(pubmed_article: ET.Element) -> PaperPayload | None:
     )
 
 
-def search(query: str, *, max_results: int = 25) -> list[PaperPayload]:
+def search(query: str, *, max_results: int = 25, sort: str = "date") -> list[PaperPayload]:
     """esearch → efetch round-trip. Raises requests exceptions on HTTP
-    failure; XML parse errors on a whole response also propagate."""
+    failure; XML parse errors on a whole response also propagate.
+
+    `sort="date"` suits the nightly scan, which wants what is new. The
+    on-demand topic search passes `"relevance"`: someone asking what is known
+    about a subject wants the papers about it, not this week's."""
     query = (query or "").strip()
     if not query:
         return []
@@ -141,7 +145,7 @@ def search(query: str, *, max_results: int = 25) -> list[PaperPayload]:
             "term": query,
             "retmax": min(max_results, 100),
             "retmode": "json",
-            "sort": "date",
+            "sort": sort,
         },
         timeout=_TIMEOUT,
     )
@@ -151,6 +155,13 @@ def search(query: str, *, max_results: int = 25) -> list[PaperPayload]:
         logger.info("pubmed_search_done", query=query, hits=0)
         return []
 
+    out = _efetch(ids)
+    logger.info("pubmed_search_done", query=query, hits=len(out))
+    return out
+
+
+def _efetch(ids: list[str]) -> list[PaperPayload]:
+    """PMIDs → parsed payloads, in PubMed's (esearch) order."""
     ef = requests.get(
         _EFETCH_URL,
         params={**_common_params(), "id": ",".join(ids), "retmode": "xml"},
@@ -164,8 +175,22 @@ def search(query: str, *, max_results: int = 25) -> list[PaperPayload]:
         payload = _parse_article(node)
         if payload is not None:
             out.append(payload)
-    logger.info("pubmed_search_done", query=query, hits=len(out))
     return out
+
+
+def fetch_by_pmid(pmid: str) -> PaperPayload | None:
+    """One article by PMID, or None when PubMed has no such record.
+
+    Used to add an on-demand search result to the library: the server fetches
+    the record itself rather than trusting a payload the browser sent back.
+    """
+    pmid = (pmid or "").strip()
+    if not pmid.isdigit():
+        return None
+    if not pubmed_slot():
+        raise SourceThrottledError("pubmed rate limit")
+    found = _efetch([pmid])
+    return next((p for p in found if p.external_id == pmid), None)
 
 
 def search_for_keywords(keywords: list[str], *, max_results: int = 25) -> list[PaperPayload]:

@@ -1,0 +1,11 @@
+{# "Add to library" result, swapped in place of the add form (or rendered
+   directly for a result already in the library). `link` has an `id`. #}
+{% if failed %}
+  <span class="small text-danger live-add" role="status">
+    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ _('Could not fetch this paper from the source. Try again in a moment.') }}
+  </span>
+{% else %}
+  <a class="btn btn-sm btn-primary live-add" href="{{ url_for('scrape.detail', user_paper_id=link.id) }}">
+    <i class="bi bi-book me-1" aria-hidden="true"></i>{{ _('In your library — open') }}
+  </a>
+{% endif %}

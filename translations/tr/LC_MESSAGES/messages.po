@@ -4595,6 +4595,96 @@ msgstr ""
 "Bu makalenin yöntemi, bulguları ya da sizin çalışmanızla ilişkisi "
 "hakkında soru sorun. Konuşma geçmişi kaydedilir."
 
+#, python-format
+msgid "%(n)s papers found"
+msgstr "%(n)s makale bulundu"
+
+msgid "Already in your feed"
+msgstr "Akışında zaten var"
+
+msgid "Could not fetch this paper from the source. Try again in a moment."
+msgstr "Bu makale kaynaktan alınamadı. Birazdan tekrar dene."
+
+msgid "From the sources"
+msgstr "Kaynaklardan"
+
+msgid ""
+"Guessed from Turkish spelling rules, without an AI model — correct it if "
+"it looks wrong."
+msgstr ""
+"AI modeli olmadan, Türkçe yazım kurallarından tahmin edildi — yanlış "
+"görünüyorsa düzelt."
+
+msgid "In your library — open"
+msgstr "Kütüphanende — aç"
+
+#, python-format
+msgid "Left out, no English form found: %(words)s"
+msgstr "İngilizcesi bulunamadığı için dışarıda kaldı: %(words)s"
+
+msgid "No matches in your library."
+msgstr "Kütüphanende eşleşme yok."
+
+msgid "No papers found. Try the English term, or fewer words."
+msgstr "Makale bulunamadı. İngilizce terimi ya da daha az kelimeyi dene."
+
+msgid ""
+"PubMed and OpenAlex are both disabled on this deployment, so there is "
+"nothing to search live."
+msgstr "Bu kurulumda PubMed ve OpenAlex kapalı; canlı aranacak kaynak yok."
+
+msgid "Publisher page (DOI)"
+msgstr "Yayıncı sayfası (DOI)"
+
+msgid "Read full text"
+msgstr "Tam metni oku"
+
+msgid "Search again"
+msgstr "Yeniden ara"
+
+msgid "Search sources"
+msgstr "Kaynaklarda ara"
+
+#, python-format
+msgid "Search the sources for “%(q)s”"
+msgstr "Kaynaklarda “%(q)s” ara"
+
+msgid ""
+"Searched as typed. If your topic is in Turkish and the results are off, "
+"write the English term here."
+msgstr ""
+"Yazıldığı gibi arandı. Konun Türkçeyse ve sonuçlar alakasızsa İngilizce "
+"terimi buraya yaz."
+
+msgid "Searched in English as"
+msgstr "İngilizce aranan ifade"
+
+msgid "Searched with your wording."
+msgstr "Senin yazdığın ifadeyle arandı."
+
+msgid ""
+"Searches the sources right now, in any language. Nothing is saved until "
+"you add a paper to your library."
+msgstr ""
+"Kaynakları şu anda, herhangi bir dilde arar. Bir makaleyi kütüphanene "
+"ekleyene kadar hiçbir şey kaydedilmez."
+
+#, python-format
+msgid "Searching %(sources)s…"
+msgstr "%(sources)s aranıyor…"
+
+msgid "The source has no abstract for this paper."
+msgstr "Kaynakta bu makalenin özeti yok."
+
+msgid "Translated by the AI model."
+msgstr "AI modeliyle çevrildi."
+
+msgid "Translated with the built-in dictionary."
+msgstr "Yerleşik sözlükle çevrildi."
+
+msgid "e.g. magnesium bisglycinate"
+msgstr "ör. magnezyum bisglisinat"
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

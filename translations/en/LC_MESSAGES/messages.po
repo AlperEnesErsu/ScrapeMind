@@ -4556,6 +4556,98 @@ msgstr ""
 "Ask about this paper's methodology, findings, or how it relates to your "
 "work. The conversation history is saved."
 
+#, python-format
+msgid "%(n)s papers found"
+msgstr "%(n)s papers found"
+
+msgid "Already in your feed"
+msgstr "Already in your feed"
+
+msgid "Could not fetch this paper from the source. Try again in a moment."
+msgstr "Could not fetch this paper from the source. Try again in a moment."
+
+msgid "From the sources"
+msgstr "From the sources"
+
+msgid ""
+"Guessed from Turkish spelling rules, without an AI model — correct it if "
+"it looks wrong."
+msgstr ""
+"Guessed from Turkish spelling rules, without an AI model — correct it if "
+"it looks wrong."
+
+msgid "In your library — open"
+msgstr "In your library — open"
+
+#, python-format
+msgid "Left out, no English form found: %(words)s"
+msgstr "Left out, no English form found: %(words)s"
+
+msgid "No matches in your library."
+msgstr "No matches in your library."
+
+msgid "No papers found. Try the English term, or fewer words."
+msgstr "No papers found. Try the English term, or fewer words."
+
+msgid ""
+"PubMed and OpenAlex are both disabled on this deployment, so there is "
+"nothing to search live."
+msgstr ""
+"PubMed and OpenAlex are both disabled on this deployment, so there is "
+"nothing to search live."
+
+msgid "Publisher page (DOI)"
+msgstr "Publisher page (DOI)"
+
+msgid "Read full text"
+msgstr "Read full text"
+
+msgid "Search again"
+msgstr "Search again"
+
+msgid "Search sources"
+msgstr "Search sources"
+
+#, python-format
+msgid "Search the sources for “%(q)s”"
+msgstr "Search the sources for “%(q)s”"
+
+msgid ""
+"Searched as typed. If your topic is in Turkish and the results are off, "
+"write the English term here."
+msgstr ""
+"Searched as typed. If your topic is in Turkish and the results are off, "
+"write the English term here."
+
+msgid "Searched in English as"
+msgstr "Searched in English as"
+
+msgid "Searched with your wording."
+msgstr "Searched with your wording."
+
+msgid ""
+"Searches the sources right now, in any language. Nothing is saved until "
+"you add a paper to your library."
+msgstr ""
+"Searches the sources right now, in any language. Nothing is saved until "
+"you add a paper to your library."
+
+#, python-format
+msgid "Searching %(sources)s…"
+msgstr "Searching %(sources)s…"
+
+msgid "The source has no abstract for this paper."
+msgstr "The source has no abstract for this paper."
+
+msgid "Translated by the AI model."
+msgstr "Translated by the AI model."
+
+msgid "Translated with the built-in dictionary."
+msgstr "Translated with the built-in dictionary."
+
+msgid "e.g. magnesium bisglycinate"
+msgstr "e.g. magnesium bisglycinate"
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

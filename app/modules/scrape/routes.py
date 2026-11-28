@@ -17,7 +17,7 @@ Route layout:
 from __future__ import annotations
 
 import structlog
-from flask import Blueprint
+from flask import Blueprint, has_request_context, url_for
 
 logger = structlog.get_logger()
 
@@ -33,7 +33,15 @@ def _inject_source_meta():
     is required here."""
     from app.modules.scrape.sources import SOURCE_META, TOPICS
 
-    return {"source_meta": SOURCE_META, "topics_meta": TOPICS}
+    return {
+        "source_meta": SOURCE_META,
+        "topics_meta": TOPICS,
+        # The topbar search (a core template, which must not name a module
+        # endpoint) submits here on Enter when this module is installed.
+        # Guarded: emails and digests render in the worker with no request,
+        # where `url_for` without SERVER_NAME raises.
+        "search_page_url": url_for("scrape.live_search") if has_request_context() else None,
+    }
 
 
 # ----------------------------------------------------------------------------
@@ -56,6 +64,11 @@ from app.modules.scrape.views.authors import (  # noqa: E402, F401
     submit_group_member_remove,
     submit_group_rename,
     submit_group_report,
+)
+from app.modules.scrape.views.live_search import (  # noqa: E402, F401
+    live_search,
+    live_search_add,
+    live_search_results,
 )
 from app.modules.scrape.views.paper_actions import (  # noqa: E402, F401
     add_note_route,

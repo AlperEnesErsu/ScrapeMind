@@ -1,6 +1,19 @@
+{# One row that says what Enter does — the only way to learn it, and the only
+   way forward when nothing local matched. #}
+{% macro search_page_row() %}
+  {% if search_page_url %}
+    <a class="dropdown-item small py-2 px-3 border-top" href="{{ search_page_url }}?q={{ q|urlencode }}">
+      <i class="bi bi-search me-1 text-primary" aria-hidden="true"></i>{{ _('Search the sources for “%(q)s”', q=q) }}
+      <kbd class="ms-1">↵</kbd>
+    </a>
+  {% endif %}
+{% endmacro %}
 {% if not q %}
 {% elif not users and not roles and not menu_items and not papers and not keywords %}
-  <div class="dropdown-menu show small p-2 shadow search-menu-empty"><span class="text-muted">{{ _('No matches.') }}</span></div>
+  <div class="dropdown-menu show small p-0 shadow search-menu-empty">
+    <div class="p-2"><span class="text-muted">{{ _('No matches in your library.') if search_page_url else _('No matches.') }}</span></div>
+    {{ search_page_row() }}
+  </div>
 {% else %}
 <div class="dropdown-menu show p-0 shadow search-menu">
   {% if papers %}
@@ -60,5 +73,6 @@
       </a>
     {% endfor %}
   {% endif %}
+  {{ search_page_row() }}
 </div>
 {% endif %}

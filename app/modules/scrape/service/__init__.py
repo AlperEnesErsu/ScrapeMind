@@ -90,6 +90,16 @@ from app.modules.scrape.service.library import (  # noqa: F401
     list_user_papers_in_window,
     search_user_papers_query,
 )
+from app.modules.scrape.service.live_search import (  # noqa: F401
+    LIVE_SOURCES,
+    LiveResult,
+    QueryReading,
+    add_live_result,
+    library_links,
+    live_sources,
+    read_query,
+    search_topic_live,
+)
 from app.modules.scrape.service.locks import (  # noqa: F401
     SCRAPE_LOCK_TTL,
     _lock_client,
