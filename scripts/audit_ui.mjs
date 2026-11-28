@@ -56,7 +56,17 @@ async function auditPage(browser, file) {
   const url = pathToFileURL(file).href;
   const findings = [];
 
-  const page = await browser.newPage();
+  // Reduced motion, so no scroll is ever animated. Chat mode autofocuses its
+  // textarea, so the page scrolls on load and again on every resize below,
+  // and Bootstrap's `scroll-behavior: smooth` (on only under
+  // `prefers-reduced-motion: no-preference`) turns each into an animation
+  // axe can land in the middle of. Part-way through, the first sidebar link
+  // sits mostly under the sticky topbar and reads as a target-size failure;
+  // at rest it does not. Which one CI saw depended on timing, so the audit
+  // failed on some runs and on varying pages. Overriding `scroll-behavior`
+  // from an init script did not stop it. The only other rule reduced motion
+  // changes is hiding `.splash`, which no audited page renders.
+  const page = await browser.newPage({ reducedMotion: "reduce" });
   await page.goto(url, { waitUntil: "load" });
   // The citation graph draws after load: it fetches vis-network, then its
   // data. Auditing at "load" would measure the spinner, not the graph users
@@ -75,6 +85,20 @@ async function auditPage(browser, file) {
 
   // Accessibility, at the desktop width the app is mostly used at.
   await page.setViewportSize({ width: 1280, height: 900 });
+  // ...and from the top of the page, as every other page is measured, once
+  // the scroll position has held still for two frames. The autofocused
+  // element is blurred first: while it has focus the browser scrolls it back
+  // into view after the jump to the top, by an amount that again varies.
+  await page.evaluate(async () => {
+    document.activeElement?.blur();
+    window.scrollTo(0, 0);
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    for (let still = 0, last = -1, n = 0; still < 2 && n < 60; n++) {
+      await frame();
+      still = window.scrollY === last ? still + 1 : 0;
+      last = window.scrollY;
+    }
+  });
   await page.evaluate(AXE_SOURCE);
   const results = await page.evaluate(async () =>
     // eslint-disable-next-line no-undef
