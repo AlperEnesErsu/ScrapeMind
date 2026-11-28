@@ -171,7 +171,7 @@ koruyamıyor.
 `font-size`, üründe emoji, AA altına düşen renk çifti, kategorikleşen quartile
 rampası, gerçeği söylemeyen kontrast yorumu, kalkan outline varyantları.
 Tarayıcı gerektiren denetimler (axe, durum bazlı kontrast, 280px reflow) CI'da
-değil — script'leri komşu `UI-UX/` klasöründe, elle koşulur.
+değil — script'leri `UI-UX-DESIGN/UI-UX/` klasöründe, elle koşulur.
 
 ### Faz 8 ✅ — Patent Takibi, PR #98 → #109 ile main'de
 USPTO haftalık verilmiş patent tam metninden **son ~3 hafta** (`PATENT_WINDOW_WEEKS`),
