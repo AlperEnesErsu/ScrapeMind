@@ -42,6 +42,10 @@ PAGES = {
     "workspace-alerts": "/settings/workspace?tab=alerts",
     "workspace-zotero": "/settings/workspace?tab=zotero",
     "workspace-ai": "/settings/workspace?tab=ai",
+    # The topbar search's Enter page, with its live results inlined (see
+    # `_inline_live_results`) and a Turkish query, so the guessed-English
+    # notice is drawn too.
+    "live-search": "/papers/search?q=magnezyum+bisglisinat",
 }
 
 #: Pages rendered as if a model were configured. Everything else renders with
@@ -366,6 +370,87 @@ def _inline_citation_graph(client, html: str, user_paper_id: int) -> str:
     return html.replace(attribute, f'data-graph-url="data:application/json;base64,{payload}"')
 
 
+def _fixture_live_results():
+    """Two sources' worth of results for the live search page: one paper both
+    return (merged, open access, abstract), one with no abstract."""
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from app.modules.scrape.sources.payload import PaperPayload
+
+    def paper(source, external_id, title, **extra):
+        return PaperPayload(
+            source=source,
+            external_id=external_id,
+            title=title,
+            abstract=extra.pop("abstract", None),
+            authors=["Jane Smith", "Ali Yılmaz", "Wei Chen", "Ana Souza"],
+            url=f"https://example.test/{source}/{external_id}",
+            pdf_url=None,
+            published_at=datetime(2024, 3, 1, tzinfo=UTC),
+            categories=[],
+            **extra,
+        )
+
+    openalex = [
+        paper(
+            "openalex",
+            "W990000101",
+            "Magnesium bisglycinate supplementation and sleep quality: a randomised trial",
+            doi="10.9999/example.101",
+            oa_status="gold",
+            oa_url="https://example.test/oa.pdf",
+            cited_by_count=12,
+        ),
+        paper(
+            "openalex",
+            "W990000102",
+            "Bioavailability of magnesium salts",
+            doi="10.9999/example.102",
+        ),
+    ]
+    pubmed = [
+        paper(
+            "pubmed",
+            "99000101",
+            "Magnesium bisglycinate supplementation and sleep quality: a randomised trial",
+            doi="10.9999/example.101",
+            abstract="Adults with poor sleep took magnesium bisglycinate or placebo for four weeks. "
+            * 4,
+        ),
+    ]
+    return {
+        "openalex": SimpleNamespace(search=lambda q, **k: openalex),
+        "pubmed": SimpleNamespace(search=lambda q, **k: pubmed),
+    }
+
+
+def _inline_live_results(client, html: str, url: str) -> str:
+    """Put the live results into the search page, as `hx-trigger="load"`
+    would. Under `file://` that request goes nowhere, and auditing the
+    spinner would pass and prove nothing. The results endpoint is asked
+    through the test client with the two sources replaced by fixtures -- CI
+    has no outbound network, and the audit must not depend on PubMed."""
+    from app.modules.scrape.service import live_search
+
+    real = live_search.live_sources
+    fixtures = _fixture_live_results()
+    live_search.live_sources = lambda: fixtures
+    try:
+        response = client.get(url.replace("/papers/search?", "/papers/search/results?"))
+    finally:
+        live_search.live_sources = real
+    if response.status_code != 200:
+        raise SystemExit(f"live results answered {response.status_code}, not 200")
+    start, end = "<!-- live-results:start -->", "<!-- live-results:end -->"
+    if start not in html or end not in html:
+        raise SystemExit("live search page lost its result markers -- update render_pages.py")
+    head, rest = html.split(start, 1)
+    _spinner, tail = rest.split(end, 1)
+    head = head.replace('hx-trigger="load"', "")
+    return head + response.get_data(as_text=True) + tail
+
+
 @contextmanager
 def _llm_configured(app, configured: bool):
     """Render with a placeholder OpenRouter key, or with none at all.
@@ -546,6 +631,8 @@ def main() -> int:
             html = response.get_data(as_text=True)
             if name == "paper-detail-graph":
                 html = _inline_citation_graph(client, html, detail_id)
+            if name == "live-search":
+                html = _inline_live_results(client, html, url)
             html = html.replace('href="/static/', f'href="{static_prefix}')
             html = html.replace('src="/static/', f'src="{static_prefix}')
             for served, local in blueprint_statics:

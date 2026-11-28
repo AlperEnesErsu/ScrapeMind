@@ -648,3 +648,54 @@ Sebebi: `app/core/templates/core/_sidebar.html` nav linklerini korumasız
 satırı her sayfayı BuildError'a çevirir**. İkisi ayrı olduğu için şema, route
 inmeden de uygulanabilir. Route'suz bir dağıtımda nav migration'ı
 uygulanmamalıdır.
+
+---
+
+## 14. İstek Üzerine Konu Araması
+
+**Kapsam:** [`service/live_search.py`](../app/modules/scrape/service/live_search.py) ·
+[`query_translit.py`](../app/modules/scrape/query_translit.py) ·
+[`views/live_search.py`](../app/modules/scrape/views/live_search.py)
+
+Bu bölümden önce uygulamadaki her arama yerel `papers` tablosuna bakıyordu; o tabloya
+da yalnızca birinin ilgi alanı için gecelik tarama getirdiği makaleler giriyordu.
+Kimsenin takip etmediği bir konu ("magnezyum bisglisinat") ilgi alanı olarak eklenip
+worker koşana kadar bulunamazdı. Yeni yol, kaynakları kullanıcı beklerken sorar.
+
+- **Tek giriş noktası:** üst çubuktaki arama. Yazarken açılan liste yerel eşleşmeleri
+  gösterir (değişmedi); **Enter** `/papers/search?q=…` sayfasını açar. Core şablonu
+  modül endpoint'ini bilmez — `search_page_url` scrape'in context processor'ından
+  gelir, istek bağlamı yokken (worker'da basılan e-posta) `None` olur.
+- Sayfa yerel eşleşmelerle **hemen** çizilir; canlı sonuçlar ikinci (HTMX) istekle
+  gelir. PubMed + OpenAlex birlikte birkaç saniye sürer.
+- **Kaynaklar yalnızca PubMed + OpenAlex** (`LIVE_SOURCES`). arXiv biyomedikal bir
+  sorguda İngilizcede bile alakasız sonuç verir; Crossref'te OR yok ve çoğu kayıtta
+  özet yok. PubMed bu yolda `sort="relevance"` ile sorulur — gecelik tarama
+  `"date"` kullanmaya devam eder.
+- **Arama hiçbir şey saklamaz** (`search_patents_live` ile aynı ilke). Sonuçlar DOI'ye,
+  sonra noktalama duyarsız başlığa göre birleşir; boş alan diğer kaynaktan dolar.
+- **Kütüphaneye ekleme** yalnızca `(source, external_id)` gönderir; sunucu kaydı
+  kaynaktan **yeniden çeker** (`openalex_source.fetch_by_id`,
+  `pubmed_source.fetch_by_pmid`). Tarayıcının gönderdiği hiçbir alan `papers`'a girmez.
+  Gizlenmiş bir makaleyi eklemek gizlemeyi kaldırır.
+
+### Sorgu çevirisi — LLM'siz de çalışır
+
+Sıra: kullanıcının kutuya yazdığı İngilizce → `_KEYWORD_EN_LEXICON` → aynı terimi
+takip eden birinin `Keyword.value_en`'i → LLM (yapılandırılmışsa) → **deterministik
+kurallar** → yazıldığı gibi. Kullanılan İngilizce ifade her zaman düzenlenebilir bir
+kutuda gösterilir; tahminin kaynağı da yazar.
+
+Kurallar ([`query_translit.py`](../app/modules/scrape/query_translit.py)) iki parçadır:
+Türkçe bilimsel ödünç sözcüklerin düzenli yazım kaymaları (`-yum`↔`-ium`, `-at`↔`-ate`,
+`gli`↔`gly`, `si`↔`ci`, ünlüler arası `z`↔`s`) ve araştırma sorgularının kurulduğu
+yerli kelimeler için küçük bir **gövde** sözlüğü ("eksikliği" → deficiency). Her
+kelime özgün hâli ve adaylarıyla bir OR grubu olur, gruplar AND'lenir:
+`(magnezyum OR magnesium) AND (bisglisinat OR bisglycinate)`. Yanlış aday neredeyse
+her zaman var olmayan bir kelimedir ve hiçbir şeyle eşleşmez, yani zararsızdır.
+Okunamayan kelime sorgudan **çıkarılır** (AND'lenirse OpenAlex sıfır döner) ve sayfada
+listelenir. Çevrilemeyen kelime sayısı çevrilenden fazlaysa sorgu İngilizce sayılır
+ve olduğu gibi aranır.
+
+> NCBI ESpell denendi ve bırakıldı: "magnezyum bisglisinat" için
+> "magnesium bis glisinat" önerir, bu da iki kaynakta da sıfır sonuç verir.

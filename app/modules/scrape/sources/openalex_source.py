@@ -722,6 +722,28 @@ def search_authors(name: str, *, limit: int = 10) -> list[dict]:
     return out[:limit]
 
 
+_WORK_ID = re.compile(r"^W\d{1,12}$")
+
+
+def fetch_by_id(work_id: str) -> PaperPayload | None:
+    """One work by its bare OpenAlex id ("W2741809807"), or None when unknown.
+
+    Used to add an on-demand search result to the library: the server fetches
+    the record itself rather than trusting a payload the browser sent back.
+    The id is validated before it reaches the URL path.
+    """
+    work_id = (work_id or "").strip()
+    if not _WORK_ID.match(work_id):
+        return None
+    if not openalex_slot():
+        raise SourceThrottledError("openalex rate limit")
+    resp = _session.get(f"{_API_URL}/{work_id}", headers=_headers(), timeout=_TIMEOUT)
+    if resp.status_code == 404:
+        return None
+    resp.raise_for_status()
+    return _to_payload(resp.json() or {})
+
+
 def fetch_by_doi(doi: str) -> PaperPayload | None:
     """One work, by DOI (Faz 5.4).
 
