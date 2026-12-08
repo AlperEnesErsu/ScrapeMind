@@ -4685,6 +4685,13 @@ msgstr "Yerleşik sözlükle çevrildi."
 msgid "e.g. magnesium bisglycinate"
 msgstr "ör. magnezyum bisglisinat"
 
+msgid ""
+"The data source (OpenAlex) could not be reached or refused the request. "
+"Try again later."
+msgstr ""
+"Veri kaynağına (OpenAlex) ulaşılamadı ya da istek reddedildi. Daha sonra "
+"yeniden deneyin."
+
 msgid "Semantic Scholar recommendations are unavailable right now."
 msgstr "Semantic Scholar önerileri şu anda alınamıyor."
 
