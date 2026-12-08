@@ -27,6 +27,14 @@
 {% endif %}
 
 {% if q %}
+  {% if 'openalex' in sources %}
+    {# A name typed here should reach that researcher's papers; empty for a
+       topic. Its own request, so the topic results never wait for it. #}
+    <div id="live-authors"
+         hx-get="{{ url_for('scrape.live_search_authors', q=q) }}"
+         hx-trigger="load" hx-swap="innerHTML" aria-live="polite"></div>
+  {% endif %}
+
   {% if local %}
     <section class="mb-4" aria-labelledby="live-local-h">
       <h5 class="h6 text-uppercase text-muted mb-2" id="live-local-h">{{ _('Already in your feed') }}</h5>

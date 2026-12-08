@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}{{ profile.name if profile else _('Researcher') }} — ScrapeMind{% endblock %}
+{% block content %}
+
+<a href="{{ url_for('scrape.live_search') }}" class="small text-decoration-none d-inline-block mb-2">
+  <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>{{ _('Search sources') }}
+</a>
+
+{% if error == 'busy' %}
+  <div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-1"></i>{{ _('OpenAlex is busy right now — please try the search again in a moment.') }}
+  </div>
+{% elif error %}
+  <div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle me-1"></i>{{ _('Could not reach OpenAlex right now. Please try again.') }}
+  </div>
+{% endif %}
+
+{% if profile %}
+  <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+    <div>
+      <h4 class="mb-1 d-inline-flex align-items-center gap-2">
+        <i class="bi bi-person-badge text-primary" aria-hidden="true"></i>{{ profile.name }}
+      </h4>
+      <div class="small text-muted">
+        {% if profile.institution %}{{ profile.institution }} &middot; {% endif %}
+        {{ _('%(works)s works, %(cites)s citations', works=profile.works_count or 0, cites=profile.cited_by_count or 0) }}
+        {% if profile.orcid %}
+          &middot; <a href="https://orcid.org/{{ profile.orcid }}" target="_blank" rel="noopener noreferrer"
+                      class="text-muted">{{ profile.orcid }}</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if followed and followed.active %}
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('settings.workspace', tab='authors') }}">
+        <i class="bi bi-check2 me-1" aria-hidden="true"></i>{{ _('Following — manage') }}
+      </a>
+    {% else %}
+      <form method="post" action="{{ url_for('scrape.live_author_follow', author_id=author_id, sort=sort) }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ _('Follow') }}
+        </button>
+        <div class="form-text">{{ _('Adds their recent papers to your feed now, and new ones every night.') }}</div>
+      </form>
+    {% endif %}
+  </header>
+
+  <p class="small text-muted">
+    {{ _('Straight from OpenAlex. Nothing is saved until you add a paper to your library.') }}
+  </p>
+
+  <div class="btn-group btn-group-sm mb-3" role="group" aria-label="{{ _('Order') }}">
+    {% for key, label in [('recent', _('Newest')), ('cited', _('Most cited'))] %}
+      <a class="btn btn-outline-secondary {% if sort == key %}active{% endif %}"
+         {% if sort == key %}aria-current="page"{% endif %}
+         href="{{ url_for('scrape.live_author', author_id=author_id, sort=key) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  {% if results %}
+    {% for r in results %}
+      {% with card_index = loop.index %}{% include 'scrape/_live_result_card.html' %}{% endwith %}
+    {% endfor %}
+  {% else %}
+    <div class="text-muted small py-3">
+      <i class="bi bi-inbox me-1" aria-hidden="true"></i>{{ _('OpenAlex lists no papers for this researcher.') }}
+    </div>
+  {% endif %}
+{% endif %}
+
+{% endblock %}

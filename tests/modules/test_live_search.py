@@ -362,6 +362,182 @@ def test_quick_search_offers_the_search_page(auth_client):
     assert "/papers/search?q=zzzz-nothing-matches" in html
 
 
+# ----------------------------------------------------------------------------
+# Authors — a name in the search box reaches that researcher's papers
+# ----------------------------------------------------------------------------
+
+_AUTHOR = {
+    "id": "A5000000001",
+    "name": "Gülşen Eryiğit",
+    "orcid": "0000-0003-4607-7305",
+    "institution": "Istanbul Technical University",
+    "works_count": 122,
+    "cited_by_count": 5593,
+    "topics": ["Natural Language Processing Techniques"],
+}
+
+
+@pytest.mark.parametrize(
+    ("query", "name", "expected"),
+    [
+        ("Gülşen Eryiğit", "Gülşen Eryiğit", True),
+        ("gulsen eryigit", "Gülşen Eryiğit", True),  # no Turkish keyboard
+        ("A. C. Cem Say", "A. C. Cem Say", True),
+        ("Cem Say", "Ahmet Celal Cem Say", True),
+        ("A C Say", "Ahmet Celal Cem Say", True),  # initials
+        ("Yann LeCun", "Laurent Alain Najman", False),  # a co-author OpenAlex also returns
+        ("Yann LeCun", "LeCunYann", False),
+        ("graph neural networks", "Graham Neubig", False),  # a topic, not a name
+        ("A. B.", "Ali Bulut", False),  # initials alone name nobody
+    ],
+)
+def test_name_matches(query, name, expected):
+    assert live.name_matches(query, name) is expected
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Gülşen Eryiğit", True),
+        ("A. C. Cem Say", True),
+        ("sepsis", False),
+        ("COVID-19 vaccine", False),
+        ("one two three four five six", False),
+    ],
+)
+def test_could_be_a_name(query, expected):
+    assert live.could_be_a_name(query) is expected
+
+
+def test_authors_for_query_keeps_only_the_name_typed(app, monkeypatch):
+    from app.modules.scrape.sources import openalex_source as oa
+
+    _fake_sources(monkeypatch, openalex=[])
+    coauthor = {**_AUTHOR, "id": "A5000000002", "name": "Someone Else"}
+    monkeypatch.setattr(oa, "search_authors", lambda name, limit=10: [coauthor, _AUTHOR])
+    assert [a["id"] for a in live.authors_for_query("gulsen eryigit")] == ["A5000000001"]
+
+
+def test_authors_for_query_asks_nothing_for_a_topic_or_without_openalex(app, monkeypatch):
+    from app.modules.scrape.sources import openalex_source as oa
+
+    def boom(*a, **k):
+        raise AssertionError("no author lookup expected")
+
+    monkeypatch.setattr(oa, "search_authors", boom)
+    _fake_sources(monkeypatch, openalex=[])
+    assert live.authors_for_query("sepsis") == []
+    _fake_sources(monkeypatch, pubmed=[])
+    assert live.authors_for_query("Gülşen Eryiğit") == []
+
+
+def test_a_failed_author_lookup_is_not_an_error(app, monkeypatch):
+    from app.modules.scrape.sources import openalex_source as oa
+
+    def boom(*a, **k):
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(oa, "search_authors", boom)
+    _fake_sources(monkeypatch, openalex=[])
+    assert live.authors_for_query("Gülşen Eryiğit") == []
+
+
+def test_search_page_loads_the_author_slot(auth_client, monkeypatch):
+    client, _uid = auth_client
+    _fake_sources(monkeypatch, openalex=[])
+    html = client.get("/papers/search?q=G%C3%BCl%C5%9Fen+Eryi%C4%9Fit").get_data(as_text=True)
+    assert "/papers/search/authors?q=" in html
+
+
+def test_author_fragment_links_to_the_author_page(auth_client, monkeypatch):
+    from app.modules.scrape.sources import openalex_source as oa
+
+    client, _uid = auth_client
+    _fake_sources(monkeypatch, openalex=[])
+    monkeypatch.setattr(oa, "search_authors", lambda name, limit=10: [_AUTHOR])
+    html = client.get("/papers/search/authors?q=gulsen+eryigit").get_data(as_text=True)
+    assert "/papers/search/author/A5000000001" in html
+    assert "Istanbul Technical University" in html
+    # A topic renders nothing at all — the page looks as it did.
+    assert client.get("/papers/search/authors?q=sepsis").get_data(as_text=True).strip() == ""
+
+
+def _fake_author(monkeypatch, works, *, calls=None):
+    from app.modules.scrape.sources import openalex_source as oa
+
+    calls = calls if calls is not None else []
+    monkeypatch.setattr(
+        oa, "fetch_author", lambda value: dict(_AUTHOR) if value == _AUTHOR["id"] else None
+    )
+
+    def fake_works(aid, *, since=None, max_results=25, sort="recent"):
+        calls.append({"aid": aid, "since": since, "sort": sort})
+        return list(works)
+
+    monkeypatch.setattr(oa, "works_by_author", fake_works)
+    return calls
+
+
+def test_author_page_lists_their_works_live(auth_client, monkeypatch):
+    client, _uid = auth_client
+    _fake_sources(monkeypatch, openalex=[])
+    calls = _fake_author(monkeypatch, [_payload()])
+    before = Paper.query.count()
+    resp = client.get("/papers/search/author/A5000000001?sort=cited")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "Gülşen Eryiğit" in html
+    assert "Effect of magnesium bisglycinate on sleep" in html
+    assert 'name="external_id" value="W990000001"' in html  # addable
+    assert calls == [{"aid": "A5000000001", "since": None, "sort": "cited"}]
+    assert Paper.query.count() == before  # reading persists nothing
+
+
+def test_author_page_refuses_a_malformed_or_unknown_id(auth_client, monkeypatch):
+    client, _uid = auth_client
+    _fake_author(monkeypatch, [])
+    assert client.get("/papers/search/author/W123").status_code == 404
+    assert client.get("/papers/search/author/A5000000999").status_code == 404
+
+
+def test_author_page_says_when_openalex_is_down(auth_client, monkeypatch):
+    from app.modules.scrape.sources import openalex_source as oa
+
+    client, _uid = auth_client
+
+    def boom(value):
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(oa, "fetch_author", boom)
+    resp = client.get("/papers/search/author/A5000000001")
+    assert resp.status_code == 200
+    assert 'class="alert alert-warning"' in resp.get_data(as_text=True)
+
+
+def test_following_from_the_author_page_imports_their_papers(
+    auth_client, monkeypatch, clean_papers, db
+):
+    from app.modules.scrape.models import UserAuthor
+
+    client, uid = auth_client
+    monkeypatch.setattr("app.modules.scrape.embedding_service.needs_embedding", lambda paper: False)
+    _fake_sources(monkeypatch, openalex=[])
+    calls = _fake_author(monkeypatch, [_payload()])
+    resp = client.post("/papers/search/author/A5000000001/follow")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/papers/search/author/A5000000001?sort=recent")
+
+    row = UserAuthor.query.filter_by(user_id=uid).one()
+    assert (row.openalex_id, row.active) == ("A5000000001", True)
+    assert calls[-1]["since"] is None  # the backfill: no high-water mark yet
+    paper = Paper.query.filter_by(source="openalex", external_id="W990000001").one()
+    assert UserPaper.query.filter_by(user_id=uid, paper_id=paper.id).count() == 1
+
+    # The page now says so instead of offering a second follow.
+    html = client.get("/papers/search/author/A5000000001").get_data(as_text=True)
+    assert "/papers/search/author/A5000000001/follow" not in html
+
+
 def test_templates_render_without_a_request(app):
     # Digests and emails render in the worker: the context processor that
     # feeds the topbar must not call url_for there.

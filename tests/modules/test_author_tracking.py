@@ -497,3 +497,85 @@ def test_paused_and_unresolved_follows_are_skipped(app, db, a_user, monkeypatch,
 
     monkeypatch.setattr(oa, "works_by_author", boom)
     assert service.ingest_user_authors(a_user)["reason"] == "no_authors"
+
+
+# ----------------------------------------------------------------------------
+# Backfill on follow — the papers arrive with the follow, not the next night
+# ----------------------------------------------------------------------------
+
+
+def test_backfill_imports_a_new_follow_now(app, db, a_user, monkeypatch, clean_papers):
+    monkeypatch.setattr(oa._session, "get", lambda *a, **k: _Resp(_author_json()))
+    row, _ = service.follow_author(a_user, _ORCID)
+    seen = {}
+
+    def fake_works(aid, *, since=None, max_results=25, sort="recent"):
+        seen.update(aid=aid, since=since, max_results=max_results)
+        return [
+            _work_payload("W1", datetime(2025, 3, 1, tzinfo=UTC)),
+            _work_payload("W2", datetime(2025, 6, 1, tzinfo=UTC)),
+        ]
+
+    monkeypatch.setattr(oa, "works_by_author", fake_works)
+    assert service.backfill_new_follow(a_user, row) == 2
+    # The page the first nightly run would have taken, and the mark it leaves.
+    assert seen == {
+        "aid": _AUTHOR_ID,
+        "since": None,
+        "max_results": service.authors.FOLLOW_BACKFILL,
+    }
+    db.session.refresh(row)
+    assert row.last_work_at == datetime(2025, 6, 1, tzinfo=UTC)
+
+
+def test_backfill_skips_a_follow_the_night_already_processed(app, db, a_user, monkeypatch):
+    monkeypatch.setattr(oa._session, "get", lambda *a, **k: _Resp(_author_json()))
+    row, _ = service.follow_author(a_user, _ORCID)
+    row.last_work_at = datetime(2025, 6, 1, tzinfo=UTC)
+    db.session.commit()
+
+    def boom(*args, **kwargs):
+        raise AssertionError("a resumed follow is caught up by the nightly run")
+
+    monkeypatch.setattr(oa, "works_by_author", boom)
+    assert service.backfill_new_follow(a_user, row) == 0
+
+
+def test_backfill_skips_a_paused_group_member(app, db, a_user, monkeypatch):
+    monkeypatch.setattr(oa._session, "get", lambda *a, **k: _Resp(_author_json()))
+    row, _ = service.follow_author(a_user, _ORCID, activate=False)
+
+    def boom(*args, **kwargs):
+        raise AssertionError("grouping never feeds the feed")
+
+    monkeypatch.setattr(oa, "works_by_author", boom)
+    assert service.backfill_new_follow(a_user, row) == 0
+
+
+def test_a_failed_backfill_keeps_the_follow(app, db, a_user, monkeypatch):
+    monkeypatch.setattr(oa._session, "get", lambda *a, **k: _Resp(_author_json()))
+    row, _ = service.follow_author(a_user, _ORCID)
+
+    def boom(*args, **kwargs):
+        raise requests.ConnectionError("down")
+
+    monkeypatch.setattr(oa, "works_by_author", boom)
+    assert service.backfill_new_follow(a_user, row) is None
+    kept = UserAuthor.query.filter_by(user_id=a_user.id).one()
+    assert kept.active is True
+    assert kept.last_work_at is None  # tonight's run imports the same page
+
+
+def test_works_by_author_can_sort_by_citations(monkeypatch):
+    captured = {}
+
+    def fake_get(url, params=None, **kwargs):
+        captured.update(params or {})
+        return _Resp({"results": []})
+
+    monkeypatch.setattr(oa._session, "get", fake_get)
+    oa.works_by_author(_AUTHOR_ID, sort="cited")
+    assert captured["sort"] == "cited_by_count:desc"
+    # Anything else falls back rather than reaching OpenAlex verbatim.
+    oa.works_by_author(_AUTHOR_ID, sort="relevance_score:desc")
+    assert captured["sort"] == "publication_date:desc"

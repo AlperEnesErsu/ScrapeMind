@@ -390,10 +390,23 @@ def fetch_author(orcid_or_id: str) -> dict | None:
     }
 
 
+#: The orders `works_by_author` accepts, by the name callers use. A whitelist
+#: because the value reaches OpenAlex's `sort` parameter verbatim.
+AUTHOR_WORK_SORTS = {
+    "recent": "publication_date:desc",
+    "cited": "cited_by_count:desc",
+}
+
+
 def works_by_author(
-    author_id: str, *, since: datetime | None = None, max_results: int = 25
+    author_id: str,
+    *,
+    since: datetime | None = None,
+    max_results: int = 25,
+    sort: str = "recent",
 ) -> list[PaperPayload]:
-    """Recent works by one OpenAlex author, newest first.
+    """Works by one OpenAlex author — newest first, or most cited first with
+    `sort="cited"` (the author page's "best known" view).
 
     `since` filters server-side with `from_publication_date`, which is what
     keeps a prolific author from re-importing a career's output every night —
@@ -416,7 +429,7 @@ def works_by_author(
     params: dict[str, str | int] = {
         "filter": ",".join(filters),
         "per-page": min(max_results, _MAX_PER_PAGE),
-        "sort": "publication_date:desc",
+        "sort": AUTHOR_WORK_SORTS.get(sort, AUTHOR_WORK_SORTS["recent"]),
     }
     mailto = _mailto()
     if mailto:

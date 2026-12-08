@@ -9,12 +9,14 @@ adds a result.
 
 from __future__ import annotations
 
-from flask import abort, redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
+from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
 from app.core.audit.middleware import log_action
 from app.modules.scrape import routes
 from app.modules.scrape.routes import scrape_bp
+from app.modules.scrape.service.live_search import LiveResult
 
 #: Local matches shown above the live results — a reminder of what the user
 #: already has, not a second results list.
@@ -87,3 +89,103 @@ def live_search_add():
     if routes._is_htmx():
         return render_template("scrape/_live_add.html", link=link, failed=False)
     return redirect(url_for("scrape.detail", user_paper_id=link.id))
+
+
+# ----------------------------------------------------------------------------
+# Authors — the same search box, answered with a researcher
+# ----------------------------------------------------------------------------
+
+
+@scrape_bp.route("/search/authors", methods=["GET"])
+@login_required
+def live_search_authors():
+    """Researchers whose name is the query, loaded next to the topic results
+    so a name typed into the topbar reaches that person's papers. Empty when
+    the query is not name-shaped or nobody's name matches it."""
+    from app.modules.scrape.service import authors_for_query
+
+    q, _en = _query_args()
+    return render_template("scrape/_live_authors.html", authors=authors_for_query(q), q=q)
+
+
+def _sort_arg() -> str:
+    sort = request.args.get("sort") or "recent"
+    return sort if sort in ("recent", "cited") else "recent"
+
+
+@scrape_bp.route("/search/author/<author_id>", methods=["GET"])
+@login_required
+def live_author(author_id: str):
+    """One researcher's papers, live from OpenAlex — readable and addable
+    before (and without) following them. Persists nothing."""
+    from app.modules.scrape.models import UserAuthor
+    from app.modules.scrape.ratelimit import SourceThrottledError
+    from app.modules.scrape.service import author_works_live, library_links, valid_author_id
+
+    clean = valid_author_id(author_id)
+    if clean is None:
+        abort(404)
+    sort = _sort_arg()
+    error = None
+    profile: dict | None = None
+    results: list[LiveResult] = []
+    try:
+        profile, results = author_works_live(clean, sort=sort)
+    except SourceThrottledError:
+        error = "busy"
+    except Exception:  # noqa: BLE001 — a lookup failure is user-facing, not a 500
+        routes.logger.exception("live_author_failed", author_id=clean)
+        error = "unreachable"
+    if profile is None and error is None:
+        abort(404)
+
+    followed = (
+        UserAuthor.query.filter_by(user_id=current_user.id, openalex_id=clean).first()
+        if profile is not None
+        else None
+    )
+    return render_template(
+        "scrape/live_author.html",
+        author_id=clean,
+        profile=profile,
+        results=results,
+        sort=sort,
+        error=error,
+        followed=followed,
+        in_library=library_links(current_user, results),
+    )
+
+
+@scrape_bp.route("/search/author/<author_id>/follow", methods=["POST"])
+@login_required
+def live_author_follow(author_id: str):
+    """Follow from the author's page, importing their recent papers now."""
+    from app.modules.scrape.service import backfill_new_follow, follow_author, valid_author_id
+
+    clean = valid_author_id(author_id)
+    if clean is None:
+        abort(404)
+    row, error = follow_author(current_user, clean)
+    if row is None:
+        flash(str(error), "danger")
+    else:
+        log_action("user.author_followed", entity_type="user_author", entity_id=str(row.id))
+        flash(follow_message(row, backfill_new_follow(current_user, row)), "success")
+    return redirect(url_for("scrape.live_author", author_id=clean, sort=_sort_arg()))
+
+
+def follow_message(row, added: int | None) -> str:
+    """The flash after a follow, saying what reached the feed. Shared with
+    the settings tab's follow so both say the same thing."""
+    if added is None:
+        return _(
+            "Now following %(name)s. OpenAlex could not be reached for their papers — they will arrive with tonight's check.",
+            name=row.author_name,
+        )
+    if added:
+        return _(
+            "Now following %(name)s — %(n)s of their papers were added to your feed.",
+            name=row.author_name,
+            n=added,
+        )
+    return _("Now following %(name)s.", name=row.author_name)

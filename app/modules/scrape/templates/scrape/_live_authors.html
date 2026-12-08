@@ -1,0 +1,29 @@
+{# Researchers whose name is the query — loaded into #live-authors by
+   live_search.html. Renders nothing when the query is not a name, so a topic
+   search looks exactly as it did. `authors` are search_authors candidates. #}
+{% if authors %}
+  <section class="mb-4" aria-labelledby="live-authors-h">
+    <h5 class="h6 text-uppercase text-muted mb-2" id="live-authors-h">{{ _('Researchers with this name') }}</h5>
+    <div class="list-group">
+      {% for a in authors %}
+        <a class="list-group-item list-group-item-action live-author-hit"
+           href="{{ url_for('scrape.live_author', author_id=a.id) }}">
+          <div class="d-flex flex-wrap align-items-baseline gap-2">
+            <i class="bi bi-person-badge text-primary" aria-hidden="true"></i>
+            <span class="fw-semibold">{{ a.name }}</span>
+            {% if a.institution %}<span class="small text-muted">{{ a.institution }}</span>{% endif %}
+            <span class="small text-muted ms-auto">
+              {{ _('%(works)s works, %(cites)s citations', works=a.works_count or 0, cites=a.cited_by_count or 0) }}
+            </span>
+          </div>
+          {% if a.topics %}
+            <div class="small text-muted">{{ a.topics | join(', ') }}</div>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+    <div class="small text-muted mt-1">
+      {{ _('Same-named researchers are listed separately — institution and topics tell them apart. Open one to see their papers.') }}
+    </div>
+  </section>
+{% endif %}
