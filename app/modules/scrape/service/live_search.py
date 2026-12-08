@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 import structlog
@@ -321,3 +322,115 @@ def add_live_result(user: User, source: str, external_id: str):
             logger.warning("live_search_embed_enqueue_failed", paper_id=paper.id)
     logger.info("live_search_added", user_id=user.id, source=source, created=created)
     return link, created
+
+
+# ----------------------------------------------------------------------------
+# Authors — a researcher's name typed into the same search box
+# ----------------------------------------------------------------------------
+
+#: A query this many words long may be a person's name ("A. C. Cem Say" is
+#: four, initials included). Shorter is a keyword, longer is a sentence.
+_NAME_MIN_WORDS = 2
+_NAME_MAX_WORDS = 5
+
+#: Candidates asked of OpenAlex, and the most shown above the topic results.
+_AUTHOR_CANDIDATES = 8
+AUTHOR_SUGGESTIONS = 3
+
+#: Works shown on an author's page. One OpenAlex page; the "most cited" view
+#: is what reaches further back than the latest 25.
+AUTHOR_WORKS_LIMIT = 25
+
+_AUTHOR_ID_RE = re.compile(r"^A\d{1,12}$")
+
+
+def _fold(text: str) -> str:
+    """Lower-case, diacritics off — "Gülşen Eryiğit" and "gulsen eryigit" are
+    the same name to a user typing without a Turkish keyboard. `ı` has no
+    decomposition, so it is mapped by hand."""
+    text = (text or "").replace("ı", "i").replace("İ", "I")
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+def _name_words(text: str) -> list[str]:
+    return re.findall(r"[a-z]+", _fold(text))
+
+
+def could_be_a_name(query: str) -> bool:
+    """Whether a query is shaped like a person's name — worth one OpenAlex
+    author lookup. Cheap and permissive on purpose: `name_matches` is what
+    decides whether a candidate is shown."""
+    if any(ch.isdigit() for ch in query or ""):
+        return False
+    return _NAME_MIN_WORDS <= len(_name_words(query)) <= _NAME_MAX_WORDS
+
+
+def name_matches(query: str, name: str) -> bool:
+    """Every word of the query is in the candidate's name — whole, or as an
+    initial ("A. C. Cem Say" ~ "Ahmet Celal Cem Say") — and at least one
+    whole word is. OpenAlex's author search is fuzzy and ranks by prominence:
+    "Yann LeCun" also returns his co-authors, and a topic query returns
+    whoever writes about the topic. Showing only names the user actually
+    typed keeps a topic search from sprouting a random researcher card.
+    """
+    query_words = _name_words(query)
+    name_words = _name_words(name)
+    if not query_words or not name_words:
+        return False
+    whole = False
+    for word in query_words:
+        if len(word) == 1:
+            if not any(n.startswith(word) for n in name_words):
+                return False
+        elif word in name_words:
+            whole = True
+        elif not any(len(n) == 1 and word.startswith(n) for n in name_words):
+            return False
+    return whole
+
+
+def authors_for_query(query: str, *, limit: int = AUTHOR_SUGGESTIONS) -> list[dict]:
+    """Researchers whose name is the query — `search_authors` candidates
+    (id, name, institution, counts, topics), never more than `limit`.
+
+    An aid next to the topic results, never a blocker: no OpenAlex, a
+    throttled budget or a failed request all return `[]`. Persists nothing;
+    following is a separate, explicit step on the author's page.
+    """
+    from app.modules.scrape.sources import openalex_source
+
+    query = (query or "").strip()
+    if not could_be_a_name(query) or "openalex" not in live_sources():
+        return []
+    try:
+        candidates = openalex_source.search_authors(query, limit=_AUTHOR_CANDIDATES)
+    except Exception:  # noqa: BLE001 — the topic results still stand
+        logger.warning("live_author_lookup_failed", exc_info=True)
+        return []
+    return [c for c in candidates if name_matches(query, c["name"])][:limit]
+
+
+def valid_author_id(raw: str) -> str | None:
+    """An OpenAlex author id (`A5023888391`) or None. The page's id comes
+    from the URL, so it is checked before it reaches OpenAlex."""
+    value = (raw or "").strip().upper()
+    return value if _AUTHOR_ID_RE.match(value) else None
+
+
+def author_works_live(
+    author_id: str, *, sort: str = "recent"
+) -> tuple[dict | None, list[LiveResult]]:
+    """One author's profile and works, straight from OpenAlex, **persisting
+    nothing** — the same contract as `search_topic_live`, so the page can
+    reuse its cards and "add to library". `(None, [])` for an unknown id.
+    Raises on a failed request; the route says so in place."""
+    from app.modules.scrape.sources import openalex_source
+
+    profile = openalex_source.fetch_author(author_id)
+    if profile is None:
+        return None, []
+    payloads = openalex_source.works_by_author(
+        profile["id"], max_results=AUTHOR_WORKS_LIMIT, sort=sort
+    )
+    return profile, merge_results([list(payloads)])

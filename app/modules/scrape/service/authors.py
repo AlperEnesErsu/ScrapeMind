@@ -156,6 +156,62 @@ def toggle_user_author(user: User, author_id: int) -> UserAuthor | None:
     return row
 
 
+#: How many of a new follow's works are fetched the moment they are followed.
+#: The same page the nightly run takes for an author it has never seen
+#: (`last_work_at` empty), so following now only moves that first night's
+#: import forward — it does not change what gets imported.
+FOLLOW_BACKFILL = 25
+
+
+def _ingest_author(user: User, author: UserAuthor, *, max_results: int) -> tuple[int, int]:
+    """Fetch one author's works since their high-water mark into `user`'s
+    library and advance the mark. Returns `(hits, linked)`. Raises on a
+    lookup failure — callers decide whether that ends their run. Does not
+    commit `author`; `upsert_paper` commits the papers as it goes."""
+    from app.modules.scrape.sources.openalex_source import works_by_author
+
+    payloads = works_by_author(
+        author.openalex_id, since=author.last_work_at, max_results=max_results
+    )
+    linked = 0
+    newest = author.last_work_at
+    for payload in payloads:
+        paper = upsert_paper(payload)
+        _, created = link_user_paper(user, paper, matched_keyword=author.author_name[:64])
+        if created:
+            linked += 1
+        if payload.published_at and (newest is None or payload.published_at > newest):
+            newest = payload.published_at
+    author.last_work_at = newest
+    return len(payloads), linked
+
+
+def backfill_new_follow(user: User, author: UserAuthor) -> int | None:
+    """Import a just-followed author's recent works now, rather than at the
+    next nightly run. Returns how many papers were added to the feed, or None
+    when OpenAlex could not be reached — the follow itself stands either way,
+    and with `last_work_at` still empty the nightly run imports the same page.
+
+    Only a follow the nightly run has never processed is backfilled: an
+    author with a high-water mark (a paused follow being resumed) is already
+    caught up to it, and the night picks up the rest. A paused row — the
+    author-group path — never feeds the feed, so it is skipped too.
+    """
+    if not author.active or not author.openalex_id or author.last_work_at is not None:
+        return 0
+    try:
+        _hits, linked = _ingest_author(user, author, max_results=FOLLOW_BACKFILL)
+    except Exception:  # noqa: BLE001 — a failed backfill must not undo the follow
+        db.session.rollback()
+        logger.exception("author_backfill_failed", user_id=user.id, openalex_id=author.openalex_id)
+        return None
+    db.session.commit()
+    logger.info(
+        "author_backfill_done", user_id=user.id, openalex_id=author.openalex_id, linked=linked
+    )
+    return linked
+
+
 def ingest_user_authors(user: User, *, max_results: int = 25) -> dict:
     """Fetch new works for every author this user follows.
 
@@ -168,8 +224,6 @@ def ingest_user_authors(user: User, *, max_results: int = 25) -> dict:
     at some point) is skipped rather than retried here — re-resolving belongs
     in the follow path, where a human can see the error.
     """
-    from app.modules.scrape.sources.openalex_source import works_by_author
-
     authors = [a for a in list_user_authors(user) if a.active and a.openalex_id]
     if not authors:
         return {"hits": 0, "linked": 0, "reason": "no_authors"}
@@ -179,27 +233,16 @@ def ingest_user_authors(user: User, *, max_results: int = 25) -> dict:
     summary: dict[str, int] = {}
     for author in authors:
         try:
-            payloads = works_by_author(
-                author.openalex_id, since=author.last_work_at, max_results=max_results
-            )
+            author_hits, author_linked = _ingest_author(user, author, max_results=max_results)
         except Exception:  # noqa: BLE001 — one bad author must not kill the run
             logger.exception(
                 "author_ingest_failed", user_id=user.id, openalex_id=author.openalex_id
             )
             summary[author.author_name] = -1
             continue
-
-        summary[author.author_name] = len(payloads)
-        hits += len(payloads)
-        newest = author.last_work_at
-        for payload in payloads:
-            paper = upsert_paper(payload)
-            _, created = link_user_paper(user, paper, matched_keyword=author.author_name[:64])
-            if created:
-                linked += 1
-            if payload.published_at and (newest is None or payload.published_at > newest):
-                newest = payload.published_at
-        author.last_work_at = newest
+        summary[author.author_name] = author_hits
+        hits += author_hits
+        linked += author_linked
 
     db.session.commit()
     logger.info("author_ingest_done", user_id=user.id, hits=hits, linked=linked)

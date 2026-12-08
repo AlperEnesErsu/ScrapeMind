@@ -35,6 +35,7 @@ from app.modules.scrape.service.author_groups import (  # noqa: F401
 from app.modules.scrape.service.authors import (  # noqa: F401
     AUTHOR_CAP_MESSAGE,
     MAX_USER_AUTHORS,
+    backfill_new_follow,
     count_user_authors,
     follow_author,
     ingest_user_authors,
@@ -96,10 +97,13 @@ from app.modules.scrape.service.live_search import (  # noqa: F401
     LiveResult,
     QueryReading,
     add_live_result,
+    author_works_live,
+    authors_for_query,
     library_links,
     live_sources,
     read_query,
     search_topic_live,
+    valid_author_id,
 )
 from app.modules.scrape.service.locks import (  # noqa: F401
     SCRAPE_LOCK_TTL,
