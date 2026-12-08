@@ -214,6 +214,48 @@ def test_library_search_semantic_route(auth_client):
     assert b"semantic" in resp.data.lower()
 
 
+def test_semantic_status_without_a_provider(app, db, semantic_user, monkeypatch):
+    from app.modules.scrape import embedding_service
+    from app.modules.scrape.service import semantic_search_status
+
+    monkeypatch.setattr(embedding_service, "is_embedding_enabled", lambda user=None: False)
+    assert semantic_search_status(semantic_user) == "no_provider"
+
+
+def test_semantic_status_names_a_library_without_vectors(app, db, semantic_user):
+    from app.modules.scrape.service import semantic_search_status
+
+    paper = Paper(source="arxiv", external_id="2409.novec", title="No vector yet")
+    db.session.add(paper)
+    db.session.commit()
+    link = UserPaper(user_id=semantic_user.id, paper_id=paper.id)
+    db.session.add(link)
+    db.session.commit()
+    try:
+        # The test config mocks a provider, so only the vectors are missing.
+        assert semantic_search_status(semantic_user) == "no_vectors"
+        paper.embedding = deterministic_mock_embedding("anything")
+        paper.embedding_model = current_embedding_model()
+        db.session.commit()
+        assert semantic_search_status(semantic_user) is None
+    finally:
+        db.session.delete(link)
+        db.session.delete(paper)
+        db.session.commit()
+
+
+def test_library_search_says_when_semantic_was_not_semantic(auth_client, monkeypatch):
+    client, _user_id = auth_client
+    monkeypatch.setattr(
+        "app.modules.scrape.library_routes.semantic_search_status", lambda user: "no_provider"
+    )
+    body = client.get("/library/search?q=neural&semantic=1").get_data(as_text=True)
+    assert 'class="alert alert-info py-2 small" role="status"' in body
+    # A plain keyword search is not told about embeddings at all.
+    plain = client.get("/library/search?q=neural").get_data(as_text=True)
+    assert 'class="alert alert-info py-2 small" role="status"' not in plain
+
+
 def test_feed_semantic_route(auth_client):
     client, _user_id = auth_client
     resp = client.get("/?q=neural&semantic=1")

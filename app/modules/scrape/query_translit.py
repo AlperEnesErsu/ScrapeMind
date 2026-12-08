@@ -44,6 +44,12 @@ _FOLD = str.maketrans({"ç": "c", "ş": "s", "ğ": "g", "ı": "i", "ö": "o", "�
 _STOPWORDS = {
     "ve", "veya", "ile", "icin", "bir", "bu", "su", "olan", "nedir", "ne", "mi",
     "nasil", "hakkinda", "uzerine", "the", "and", "or", "of", "for", "in", "on",
+    # A query written as a sentence ("... üzerinde çalışıyorum, benzer
+    # çalışmalar arıyorum") describes the search, not the topic. AND-ed in,
+    # these words would only narrow the results to papers that happen to
+    # say "similar".
+    "benzer", "ariyorum", "istiyorum", "calisiyorum", "gelistiriyorum", "yapiyorum",
+    "uzerinde", "konusunda", "alaninda", "kullanarak", "icinde",
 }  # fmt: skip
 
 #: Folded Turkish stem → English. Matched with `startswith`, longest stem
@@ -82,6 +88,11 @@ _STEMS: dict[str, str] = {
     "beslenme": "nutrition", "diyet": "diet", "hucre": "cell", "hucresel": "cellular",
     "genetik": "genetic", "duzenleme": "editing", "ilac": "drug", "bakteri": "bacteria",
     "enfeksiyon": "infection", "cerrahi": "surgery", "noron": "neuron", "damar": "vascular",
+    "tibbi": "medical", "hastane": "hospital", "yogun": "intensive", "bakim": "care",
+    "tahmin": "prediction", "saglik": "health", "saglig": "health", "kayit": "record",
+    "erisim": "access", "sepsis": "sepsis",
+    "segmentasyon": "segmentation", "siniflandirma": "classification",
+    "tespit": "detection",
     # physical sciences and engineering
     "grafen": "graphene", "kuantum": "quantum", "perovskit": "perovskite",
     "superkapasitor": "supercapacitor", "kapasitor": "capacitor", "hata": "error",
@@ -106,7 +117,7 @@ _EXACT: dict[str, str] = {
     "kas": "muscle", "kalp": "heart", "kan": "blood", "yag": "fat", "yan": "side",
     "agri": "pain", "stres": "stress", "hormon": "hormone", "doz": "dose", "baz": "base",
     "gen": "gene", "pil": "battery", "asi": "vaccine", "dil": "language", "veri": "data",
-    "tani": "diagnosis",
+    "tani": "diagnosis", "model": "model",
 }  # fmt: skip
 
 #: Inflectional endings tried before an `_EXACT` lookup: plural, possessive,
@@ -239,7 +250,8 @@ class LoanwordQuery:
     """Result of reading a query with the deterministic rules.
 
     `boolean` goes to the sources; `guess` is the readable English wording
-    shown in the editable box; `untranslated` lists the words left out.
+    shown in the editable box, holding exactly the words `boolean` searched;
+    `untranslated` lists the words left out of both.
     """
 
     boolean: str
@@ -281,8 +293,10 @@ def loanword_query(query: str) -> LoanwordQuery | None:
             groups.append("(" + " OR ".join(quoted) + ")")
             guess.append(english)
         else:
+            # Left out of `boolean`, so left out of `guess` too: the guess is
+            # the editable box, and resubmitting it must search what was
+            # searched — not a Turkish word the page says it dropped.
             untranslated.append(raw)
-            guess.append(raw)
     if not translated:
         return None
     # Without Turkish evidence, a query mostly unreadable to these rules is

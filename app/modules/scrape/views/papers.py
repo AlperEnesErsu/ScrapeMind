@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import structlog
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_babel import gettext as _
@@ -224,23 +226,34 @@ def _get_internal_similar(link, limit=4):
     return similar[:limit]
 
 
+#: Crossref sometimes registers a paper's supporting information under its
+#: own DOI — the article's DOI plus `.s001`. S2 knows the article, not the
+#: supplement, so the lookup asks for the article. Only here: in `doi.py`'s
+#: normalisation the two are different works and must stay apart.
+_SUPPLEMENT_DOI = re.compile(r"\.s\d{3}$", re.IGNORECASE)
+
+
 def _get_external_similar(link, limit=5):
     """Recommendations from the wider literature via the Semantic Scholar
-    Recommendations API. Network I/O + often rate-limited, so this is only
-    ever called from the lazy-loaded /similar endpoint, never inline in the
-    detail page. Returns [] when the paper has no DOI/S2 id or the API declines.
+    Recommendations API, as `(papers, unavailable)`.
+
+    Network I/O + often rate-limited, so this is only ever called from the
+    lazy-loaded /similar endpoint, never inline in the detail page.
+    `unavailable` is True when S2 could not answer — the panel says so
+    instead of looking like nothing is similar. A paper with no DOI or S2 id
+    gets `([], False)`: there is nothing to ask.
     """
     from app.modules.scrape.sources.semantic_scholar_source import fetch_similar_papers
 
-    paper_id_or_doi = link.paper.doi or (
+    paper_id_or_doi = (link.paper.doi and _SUPPLEMENT_DOI.sub("", link.paper.doi)) or (
         link.paper.external_id if link.paper.source == "semantic_scholar" else None
     )
     if not paper_id_or_doi:
-        return []
+        return [], False
     try:
-        return fetch_similar_papers(paper_id_or_doi, limit=limit)
-    except Exception:  # noqa: BLE001
-        return []
+        return fetch_similar_papers(paper_id_or_doi, limit=limit), False
+    except Exception:  # noqa: BLE001 — SimilarUnavailableError or anything else: say so
+        return [], True
 
 
 @scrape_bp.route("/<int:user_paper_id>")
@@ -401,11 +414,13 @@ def similar(user_paper_id: int):
     link = get_user_paper(current_user, user_paper_id)
     if link is None:
         abort(404)
+    external, external_unavailable = routes._get_external_similar(link, limit=5)
     return render_template(
         "scrape/_similar_papers.html",
         r=link,
         internal=routes._get_internal_similar(link, limit=4),
-        external=routes._get_external_similar(link, limit=5),
+        external=external,
+        external_unavailable=external_unavailable,
     )
 
 

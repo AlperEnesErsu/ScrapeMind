@@ -16,6 +16,7 @@ upward so the service layer can isolate a failing source.
 from __future__ import annotations
 
 import os
+import time
 from datetime import UTC, datetime
 
 import requests
@@ -134,24 +135,53 @@ def search_for_keywords(keywords: list[str], *, max_results: int = 25) -> list[P
     return out[:max_results]
 
 
+class SimilarUnavailableError(Exception):
+    """Semantic Scholar could not answer a recommendations request — as
+    opposed to answering that it has none. The panel says the two apart."""
+
+
+#: Without a key, S2 often resets the connection or answers 429 to the
+#: anonymous pool; measured on 2026-12-08, the same paper failed 2 of 4 tries
+#: in a row. One retry after a short pause recovers most of those, and the
+#: panel is lazy-loaded, so the pause never holds up the detail page.
+_SIMILAR_RETRIES = 1
+_SIMILAR_RETRY_PAUSE = 1.0  # seconds
+_RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
+
+
 def fetch_similar_papers(paper_id_or_doi: str, limit: int = 5) -> list[PaperPayload]:
-    """Fetch recommended/similar papers via Semantic Scholar Recommendations API."""
+    """Recommended papers for one paper, via the S2 Recommendations API.
+
+    `[]` means S2 answered and has nothing (an unknown paper is a 404). A
+    reset connection or a 429/5xx is retried once, then raises
+    `SimilarUnavailableError` — returning `[]` for those made the panel vanish as
+    if no paper were similar.
+    """
     if not paper_id_or_doi:
         return []
     url = f"https://api.semanticscholar.org/recommendations/v1/papers/forpaper/{paper_id_or_doi}"
-    try:
-        resp = requests.get(
-            url,
-            params={"fields": _FIELDS, "limit": limit},
-            headers=_headers(),
-            timeout=_TIMEOUT,
-        )
+    problem = ""
+    for attempt in range(1 + _SIMILAR_RETRIES):
+        if attempt:
+            time.sleep(_SIMILAR_RETRY_PAUSE)
+        try:
+            resp = requests.get(
+                url,
+                params={"fields": _FIELDS, "limit": limit},
+                headers=_headers(),
+                timeout=_TIMEOUT,
+            )
+        except requests.RequestException as exc:
+            problem = str(exc)
+            continue
+        if resp.status_code in _RETRYABLE_STATUSES:
+            problem = f"status {resp.status_code}"
+            continue
         if resp.status_code != 200:
             return []
         items = resp.json().get("recommendedPapers") or []
         return [p for p in (_to_payload(i) for i in items) if p is not None]
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(
-            "semantic_scholar_recommendations_failed", paper_id=paper_id_or_doi, error=str(exc)
-        )
-        return []
+    logger.warning(
+        "semantic_scholar_recommendations_failed", paper_id=paper_id_or_doi, error=problem
+    )
+    raise SimilarUnavailableError(problem)

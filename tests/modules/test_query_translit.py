@@ -156,6 +156,56 @@ def test_a_turkish_query_with_unreadable_words_still_searches_the_readable_part(
     assert "ağır" in reading.untranslated
 
 
-@pytest.mark.parametrize("query", ["verification protocol", "tannin extraction", "veritable"])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "verification protocol",
+        "tannin extraction",
+        "veritable",
+        "protein models",
+        "sepsis biomarkers",
+        "tip-enhanced Raman",
+    ],
+)
 def test_turkish_stems_do_not_capture_english_words(query):
     assert loanword_query(query) is None
+
+
+# The real-data probe of 2026-12-08 (LLM off).
+@pytest.mark.parametrize(
+    ("query", "guess"),
+    [
+        # "-in" here is the genitive, not a loanword ending: this read as
+        # "cepcicine" before.
+        ("sepsisin erken tanısı", "sepsis early diagnosis"),
+        # "tıbbi" and "segmentasyonu" were dropped, and the results drifted
+        # to image classification and food recognition.
+        (
+            "derin öğrenme ile tıbbi görüntü segmentasyonu",
+            "deep learning medical image segmentation",
+        ),
+        ("yoğun bakım hastanelerde", "intensive care hospital"),
+    ],
+)
+def test_medical_queries_from_the_real_data_probe(query, guess):
+    reading = loanword_query(query)
+    assert reading is not None
+    assert reading.guess == guess
+    assert reading.untranslated == []
+
+
+def test_a_sentence_drops_the_words_that_describe_the_search():
+    reading = loanword_query("sepsis tahmini üzerinde çalışıyorum, benzer makaleler arıyorum")
+    assert reading is not None
+    for word in ("benzer", "arıyorum", "çalışıyorum", "üzerinde"):
+        assert word not in reading.boolean
+        assert word not in reading.untranslated
+
+
+def test_the_editable_guess_holds_only_what_was_searched():
+    # Resubmitting the box must not search a word the page says it dropped.
+    reading = loanword_query("magnezyum bisglisinat uyku düzensizliği")
+    assert reading is not None
+    assert reading.untranslated == ["düzensizliği"]
+    assert "düzensizliği" not in reading.guess
+    assert reading.guess == "magnesium bisglycinate sleep"
