@@ -4685,6 +4685,56 @@ msgstr "Yerleşik sözlükle çevrildi."
 msgid "e.g. magnesium bisglycinate"
 msgstr "ör. magnezyum bisglisinat"
 
+msgid ""
+"Same-named researchers are listed separately — institution and topics "
+"tell them apart. Open one to see their papers."
+msgstr ""
+"Aynı adı taşıyan araştırmacılar ayrı listelenir — kurum ve konular onları"
+" ayırt eder. Makalelerini görmek için birini aç."
+
+msgid "Researcher"
+msgstr "Araştırmacı"
+
+msgid "Following — manage"
+msgstr "Takip ediliyor — yönet"
+
+msgid "Adds their recent papers to your feed now, and new ones every night."
+msgstr "Son makalelerini akışına hemen, yenilerini her gece ekler."
+
+msgid ""
+"Straight from OpenAlex. Nothing is saved until you add a paper to your "
+"library."
+msgstr ""
+"Doğrudan OpenAlex'ten. Bir makaleyi kütüphanene ekleyene kadar hiçbir şey"
+" kaydedilmez."
+
+msgid "Newest"
+msgstr "En yeni"
+
+msgid "Most cited"
+msgstr "En çok atıf alan"
+
+msgid "OpenAlex lists no papers for this researcher."
+msgstr "OpenAlex bu araştırmacı için makale listelemiyor."
+
+msgid "Papers"
+msgstr "Makaleler"
+
+#, python-format
+msgid ""
+"Now following %(name)s. OpenAlex could not be reached for their papers — "
+"they will arrive with tonight's check."
+msgstr ""
+"Artık %(name)s takip ediliyor. Makaleleri için OpenAlex'e ulaşılamadı — "
+"bu geceki kontrolle gelecekler."
+
+#, python-format
+msgid "Now following %(name)s — %(n)s of their papers were added to your feed."
+msgstr "Artık %(name)s takip ediliyor — %(n)s makalesi akışına eklendi."
+
+msgid "Researchers with this name"
+msgstr "Bu adı taşıyan araştırmacılar"
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

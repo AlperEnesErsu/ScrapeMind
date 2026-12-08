@@ -216,6 +216,7 @@ def auth_client(app, db):
         "user_digests",
         "reports",
         "author_groups",
+        "user_authors",
         "user_papers",
         "user_sources",
         "user_feeds",
