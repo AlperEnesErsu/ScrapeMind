@@ -3,13 +3,16 @@
 Uses the public works-search endpoint:
   https://api.openalex.org/works
 
-No API key exists or is needed — OpenAlex is fully open. What it does gate on
-is *politeness*: requests that identify a contact address (via `mailto=` and,
-per OpenAlex's own recommendation, a matching User-Agent) are routed into the
-"polite pool", which gets faster and more consistent response times. Without
-OPENALEX_MAILTO set, requests still work, they just share the common pool
-with every anonymous caller on the internet. Set OPENALEX_MAILTO to a real
-contact address for this deployment to get the better pool.
+An API key is optional but, since 2026, matters in production. Without one,
+every request from this deployment's IP shares a small anonymous daily budget
+(US$0.10, about a hundred searches), and the `cursor=` paging mode is refused
+outright. Set OPENALEX_API_KEY (free, https://openalex.org/settings/api-key)
+and it is sent as `Authorization: Bearer` on every request: a header rather
+than the `api_key=` query parameter, so the key never appears in a URL, and
+therefore never in a `requests` exception message or a log line.
+
+OPENALEX_MAILTO still identifies a contact address (via `mailto=` and a
+matching User-Agent), OpenAlex's older "polite pool" convention.
 
 The `search` parameter supports boolean OR natively (like PubMed, unlike
 Semantic Scholar), so `search_for_keywords` issues a single combined request
@@ -94,9 +97,19 @@ def _params(query: str, max_results: int) -> dict[str, str | int]:
     return params
 
 
+def _api_key() -> str:
+    return os.getenv("OPENALEX_API_KEY", "").strip()
+
+
 def _headers() -> dict[str, str]:
+    headers: dict[str, str] = {}
     mailto = _mailto()
-    return {"User-Agent": f"ScrapeMind (mailto:{mailto})"} if mailto else {}
+    if mailto:
+        headers["User-Agent"] = f"ScrapeMind (mailto:{mailto})"
+    key = _api_key()
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
 
 
 def _parse_date(item: dict) -> datetime | None:
@@ -491,7 +504,14 @@ def works_in_range(
     max_results: int = 200,
 ) -> list[PaperPayload]:
     """Collect works for a report over a whole date range, paging with
-    OpenAlex's cursor (`cursor=*` -> `meta.next_cursor`).
+    OpenAlex's basic `page=` parameter.
+
+    Not `cursor=`: OpenAlex refuses cursor paging without an API key (401,
+    "API key required for cursor paging"), while basic paging reaches the
+    first 10,000 results with or without one. A report never wants more than
+    `REPORT_MAX_WORKS` (400), so the cursor's only advantage, going past
+    10,000, is never used, and with it every report failed outright on a
+    deployment without a key.
 
     This is the first multi-page adapter in this repo — every other adapter
     here answers one page and lets the caller decide whether to ask again.
@@ -509,11 +529,11 @@ def works_in_range(
          falls short of `per-page` (skipped malformed records, a server that
          under-fills a page), which would make a tight rows/per-page ratio
          stop too early.
-      3. The loop also stops the moment a page's `results` is empty, or its
-         `meta.next_cursor` is missing/blank, or repeats the cursor just
-         handed out — the last case guards against a misbehaving server
-         that echoes the same cursor back forever instead of ending the
-         sequence honestly.
+      3. The loop also stops the moment a page's `results` is empty, comes
+         back short of `per-page` (the last page), reaches `meta.count`, or
+         adds no work not already collected — the last case guards against a
+         misbehaving server that returns the same page forever instead of
+         ending the sequence honestly.
 
     Every page spends one `openalex_slot()` token, same as every other call
     in this module — a 400-row report at 200/page is 2 requests, not a
@@ -540,10 +560,9 @@ def works_in_range(
         params["mailto"] = mailto
 
     out: list[PaperPayload] = []
-    cursor = "*"
-    seen_cursors: set[str] = set()
+    seen_ids: set[str] = set()
 
-    for _ in range(_MAX_REPORT_PAGES):
+    for page in range(1, _MAX_REPORT_PAGES + 1):
         if len(out) >= capped_max:
             break
         if not openalex_slot():
@@ -551,26 +570,36 @@ def works_in_range(
             raise SourceThrottledError("openalex rate limit")
 
         page_params = dict(params)
-        page_params["cursor"] = cursor
+        page_params["page"] = page
         resp = _session.get(_API_URL, params=page_params, headers=_headers(), timeout=_TIMEOUT)
+        if resp.status_code == 401 and _api_key():
+            # Basic paging needs no key, so a 401 here means the configured
+            # key itself was refused (mistyped, revoked, not yet activated).
+            logger.error("openalex_api_key_rejected", stage="works_in_range")
         resp.raise_for_status()
         data = resp.json() or {}
 
         items = data.get("results") or []
         if not items:
             break
+        added = 0
         for item in items:
             payload = _to_payload(item)
-            if payload is not None:
-                out.append(payload)
+            if payload is None or payload.external_id in seen_ids:
+                continue
+            seen_ids.add(payload.external_id)
+            out.append(payload)
+            added += 1
             if len(out) >= capped_max:
                 break
 
-        next_cursor = (data.get("meta") or {}).get("next_cursor")
-        if not next_cursor or next_cursor == cursor or next_cursor in seen_cursors:
+        total = (data.get("meta") or {}).get("count")
+        if (
+            added == 0
+            or len(items) < per_page
+            or (isinstance(total, int) and page * per_page >= total)
+        ):
             break
-        seen_cursors.add(next_cursor)
-        cursor = next_cursor
 
     logger.info(
         "openalex_works_in_range_done",

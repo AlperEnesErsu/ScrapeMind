@@ -34,6 +34,12 @@
   <div class="alert alert-danger">
     <i class="bi bi-x-circle me-1"></i>
     {{ _('Report generation failed.') }}
+    {# `report.error` is an exception class name, never a message (see
+       Report's docstring). The network ones get a sentence a reader can act
+       on; the name stays below it for whoever debugs. #}
+    {% if report.error in ('HTTPError', 'ConnectionError', 'Timeout', 'ReadTimeout', 'ConnectTimeout') %}
+      <div class="mt-1" data-testid="report-error-source">{{ _('The data source (OpenAlex) could not be reached or refused the request. Try again later.') }}</div>
+    {% endif %}
     {% if report.error %}
       <div class="small mt-1"><code>{{ report.error }}</code></div>
     {% endif %}

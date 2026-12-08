@@ -99,7 +99,7 @@ social, humanities, general) seçilir ve ilgi-farkında kaynak seçiciyi besler.
 | `arxiv` | akademik | Hayır | `arxiv` SDK, client-side 3sn gecikme |
 | `semantic_scholar` | akademik | Opsiyonel `SEMANTIC_SCHOLAR_API_KEY` | **OR operatörü yok** → anahtar kelime başına 1 istek |
 | `pubmed` | akademik | Opsiyonel `NCBI_API_KEY` | esearch→efetch iki adım, OR ile tek sorgu |
-| `openalex` | akademik | Hayır (opsiyonel `OPENALEX_MAILTO` → polite pool) | OR ile tek sorgu; abstract `abstract_inverted_index` (kelime→pozisyon) olarak gelir, düz metne geri çevrilir. **Dergi kalitesinin birincil kaynağı**: gerçek `issn_l` + `cited_by_count` (Faz 5.3) |
+| `openalex` | akademik | Opsiyonel `OPENALEX_API_KEY` — canlıda gerekli: anahtarsız IP başına günlük 0,10 USD anonim bütçe (~100 arama) | OR ile tek sorgu; abstract `abstract_inverted_index` (kelime→pozisyon) olarak gelir, düz metne geri çevrilir. **Dergi kalitesinin birincil kaynağı**: gerçek `issn_l` + `cited_by_count` (Faz 5.3) |
 | `crossref` | akademik | Hayır (opsiyonel `CROSSREF_MAILTO` → polite pool) | **OR operatörü yok** → anahtar kelime başına 1 istek; DOI zorunlu (yoksa kayıt atlanır); abstract JATS XML (`<jats:p>...`) olarak gelir, düz metne çevrilir ve **kısmi** — çoğu yayıncı abstract yüklemiyor, bu kaynağın asıl değeri DOI + metadata zenginleştirme |
 | `openai_blog`, `google_ai_blog`, `deepmind_blog`, `huggingface_blog` | besleme | Hayır | Küratörlü, **global** yutulur |
 | `youtube_reach` | besleme | Hayır | `yt-dlp` CLI/Python modülü (`sys.executable`), `kind="video"` |
@@ -534,6 +534,7 @@ Tümü `.env.example`'da açıklamalı. Özet:
 |---|---|---|
 | `SCRAPE_SOURCES` | tüm kaynaklar | Dağıtımın aktif kaynak listesi |
 | `SEMANTIC_SCHOLAR_API_KEY`, `NCBI_API_KEY` | boş | Opsiyonel, daha yüksek kota |
+| `OPENALEX_API_KEY` | boş | `Authorization: Bearer` başlığıyla gider (URL'ye/loglara düşmez). Anahtarsız istekler paylaşımlı anonim günlük bütçeye girer |
 | `OPENALEX_MAILTO`, `CROSSREF_MAILTO` | boş | Anahtar değil — "polite pool" için iletişim adresi |
 | `SCRAPE_RATE_ARXIV_PER_MIN` / `_S2_PER_5MIN` / `_PUBMED_PER_SEC` | 20 / 100 / 3 | Dağıtım geneli bütçe |
 | `SCRAPE_RATE_OPENALEX_PER_SEC` / `_CROSSREF_PER_SEC` | 8 / 5 | Aynı |
@@ -585,9 +586,12 @@ topla → deterministik istatistik → map/reduce LLM → kalıcı rapor → bil
 
 1. **Toplama** — yalnızca OpenAlex. `works_in_range` (konu) veya
    `works_by_author` (grup). `works_in_range` bu repodaki **ilk çok sayfalı
-   adaptör**: cursor sayfalama, `REPORT_MAX_WORKS = 400` sert tavanı, sayfa
-   sayısı tavanı, ve boş/tekrarlanan cursor'da durma — dört bağımsız durma
-   koşulu, çünkü tek bir sorgu 90.000+ kayıt döndürebiliyor.
+   adaptör**: `page=` sayfalama, `REPORT_MAX_WORKS = 400` sert tavanı, sayfa
+   sayısı tavanı, ve boş/kısa/yeni kayıt getirmeyen sayfada durma — dört
+   bağımsız durma koşulu, çünkü tek bir sorgu 90.000+ kayıt döndürebiliyor.
+   `cursor=` değil: OpenAlex Aralık 2026'da cursor sayfalamayı anahtarsız
+   isteklere kapattı (401); `page=` ilk 10.000 sonuca anahtarsız ulaşıyor ve
+   rapor hiçbir zaman 400'den fazlasını istemiyor.
 2. **İstatistik omurgası — LLM yok.** `aggregate_works` beş boyutu tek istekle
    sayıyor (`publication_year`, yazar, mekân, konu, OA). Yanıt
    `key_display_name` taşıdığı için isimler ek sorgu gerektirmiyor. Bu katman

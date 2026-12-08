@@ -882,35 +882,55 @@ def _oa_work(work_id: str) -> dict:
     return {**_OA_ITEM, "id": f"https://openalex.org/{work_id}"}
 
 
-def test_works_in_range_pages_with_cursor(monkeypatch):
+def test_works_in_range_pages_with_page_numbers(monkeypatch):
+    """Basic `page=` paging, not `cursor=`: OpenAlex answers a cursor past
+    the first page with 401 unless the caller has an API key, which made
+    every report on a keyless deployment fail."""
     monkeypatch.setattr(oa, "openalex_slot", lambda: True)
     pages = iter(
         [
             _fake_response(
-                json_data={
-                    "results": [_oa_work("W1")],
-                    "meta": {"next_cursor": "cursor2"},
-                }
+                json_data={"results": [_oa_work("W1"), _oa_work("W2")], "meta": {"count": 3}}
             ),
-            _fake_response(
-                json_data={
-                    "results": [_oa_work("W2")],
-                    "meta": {"next_cursor": None},
-                }
-            ),
+            _fake_response(json_data={"results": [_oa_work("W3")], "meta": {"count": 3}}),
         ]
     )
-    seen_cursors = []
+    seen = []
 
     def fake_get(url, **kwargs):
-        seen_cursors.append(kwargs["params"]["cursor"])
+        seen.append(kwargs["params"])
+        return next(pages)
+
+    monkeypatch.setattr(oa._session, "get", fake_get)
+    out = oa.works_in_range("x", since_year=2020, until_year=2021, max_results=2)
+    # max_results=2 makes per-page 2; the cap stops after page 1 here.
+    assert [p.external_id for p in out] == ["W1", "W2"]
+    assert seen[0]["page"] == 1
+    assert "cursor" not in seen[0]
+
+
+def test_works_in_range_fetches_second_page(monkeypatch):
+    monkeypatch.setattr(oa, "openalex_slot", lambda: True)
+    monkeypatch.setattr(oa, "_MAX_PER_PAGE", 2)
+    pages = iter(
+        [
+            _fake_response(
+                json_data={"results": [_oa_work("W1"), _oa_work("W2")], "meta": {"count": 3}}
+            ),
+            _fake_response(json_data={"results": [_oa_work("W3")], "meta": {"count": 3}}),
+        ]
+    )
+    seen_pages = []
+
+    def fake_get(url, **kwargs):
+        seen_pages.append(kwargs["params"]["page"])
+        assert "cursor" not in kwargs["params"]
         return next(pages)
 
     monkeypatch.setattr(oa._session, "get", fake_get)
     out = oa.works_in_range("x", since_year=2020, until_year=2021, max_results=50)
-    assert [p.external_id for p in out] == ["W1", "W2"]
-    assert seen_cursors[0] == "*"
-    assert seen_cursors[1] == "cursor2"
+    assert [p.external_id for p in out] == ["W1", "W2", "W3"]
+    assert seen_pages == [1, 2]
 
 
 def test_works_in_range_never_exceeds_report_max_works(monkeypatch):
@@ -918,14 +938,15 @@ def test_works_in_range_never_exceeds_report_max_works(monkeypatch):
     caller that asks for more than the ceiling gets the ceiling."""
     monkeypatch.setattr(oa, "openalex_slot", lambda: True)
     monkeypatch.setattr(oa, "REPORT_MAX_WORKS", 3)
+    monkeypatch.setattr(oa, "_MAX_PER_PAGE", 2)
 
     def fake_get(url, **kwargs):
-        cursor = kwargs["params"]["cursor"]
-        # Always claims more is available — the cap, not the server, must stop this.
+        page = kwargs["params"]["page"]
+        # Always a full page and a huge count — the cap, not the server, must stop this.
         return _fake_response(
             json_data={
-                "results": [_oa_work(f"W-{cursor}-{i}") for i in range(2)],
-                "meta": {"next_cursor": f"next-{cursor}"},
+                "results": [_oa_work(f"W{page}{i}") for i in range(2)],
+                "meta": {"count": 10_000},
             }
         )
 
@@ -934,7 +955,7 @@ def test_works_in_range_never_exceeds_report_max_works(monkeypatch):
     assert len(out) == 3
 
 
-def test_works_in_range_stops_when_next_cursor_missing(monkeypatch):
+def test_works_in_range_stops_on_a_short_page(monkeypatch):
     monkeypatch.setattr(oa, "openalex_slot", lambda: True)
     calls = []
 
@@ -945,7 +966,24 @@ def test_works_in_range_stops_when_next_cursor_missing(monkeypatch):
     monkeypatch.setattr(oa._session, "get", fake_get)
     out = oa.works_in_range("x", since_year=2020, until_year=2021, max_results=50)
     assert len(out) == 1
-    assert len(calls) == 1  # no second page requested
+    assert len(calls) == 1  # one result on a 50-per-page request is the last page
+
+
+def test_works_in_range_stops_at_meta_count(monkeypatch):
+    monkeypatch.setattr(oa, "openalex_slot", lambda: True)
+    monkeypatch.setattr(oa, "_MAX_PER_PAGE", 2)
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(1)
+        return _fake_response(
+            json_data={"results": [_oa_work("W1"), _oa_work("W2")], "meta": {"count": 2}}
+        )
+
+    monkeypatch.setattr(oa._session, "get", fake_get)
+    out = oa.works_in_range("x", since_year=2020, until_year=2021, max_results=50)
+    assert len(out) == 2
+    assert len(calls) == 1
 
 
 def test_works_in_range_stops_on_empty_results(monkeypatch):
@@ -954,7 +992,7 @@ def test_works_in_range_stops_on_empty_results(monkeypatch):
 
     def fake_get(url, **kwargs):
         calls.append(1)
-        return _fake_response(json_data={"results": [], "meta": {"next_cursor": "c2"}})
+        return _fake_response(json_data={"results": [], "meta": {"count": 99}})
 
     monkeypatch.setattr(oa._session, "get", fake_get)
     out = oa.works_in_range("x", since_year=2020, until_year=2021, max_results=50)
@@ -962,20 +1000,59 @@ def test_works_in_range_stops_on_empty_results(monkeypatch):
     assert len(calls) == 1
 
 
-def test_works_in_range_stops_when_cursor_repeats(monkeypatch):
-    """A misbehaving server that echoes the same cursor forever must not spin
-    this loop forever — the page-count cap is the backstop, but a repeated
-    cursor is caught even sooner."""
+def test_works_in_range_stops_when_a_page_repeats(monkeypatch):
+    """A misbehaving server that returns the same page forever must not spin
+    this loop — the page-count cap is the backstop, but a page that adds no
+    new work is caught even sooner."""
     monkeypatch.setattr(oa, "openalex_slot", lambda: True)
+    monkeypatch.setattr(oa, "_MAX_PER_PAGE", 2)
     calls = []
 
     def fake_get(url, **kwargs):
         calls.append(1)
-        return _fake_response(json_data={"results": [_oa_work("W1")], "meta": {"next_cursor": "*"}})
+        return _fake_response(
+            json_data={"results": [_oa_work("W1"), _oa_work("W2")], "meta": {"count": 10_000}}
+        )
 
     monkeypatch.setattr(oa._session, "get", fake_get)
-    oa.works_in_range("x", since_year=2020, until_year=2021, max_results=50)
-    assert len(calls) == 1
+    out = oa.works_in_range("x", since_year=2020, until_year=2021, max_results=50)
+    assert [p.external_id for p in out] == ["W1", "W2"]
+    assert len(calls) == 2
+
+
+def test_openalex_sends_api_key_as_bearer_header_not_in_url(monkeypatch):
+    """The key goes in a header so it never lands in a URL, where a
+    `requests` HTTPError message (and so a log line) would carry it."""
+    monkeypatch.setenv("OPENALEX_API_KEY", "test-key-123")
+    monkeypatch.setattr(oa, "openalex_slot", lambda: True)
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs))
+        return _fake_response(json_data={"results": [], "meta": {}})
+
+    monkeypatch.setattr(oa._session, "get", fake_get)
+    oa.search("transformers")
+    oa.works_in_range("x", since_year=2020, until_year=2021)
+    oa.fetch_by_id("W1")
+    for url, kwargs in calls:
+        assert kwargs["headers"]["Authorization"] == "Bearer test-key-123"
+        assert "test-key-123" not in url
+        assert "test-key-123" not in str(kwargs.get("params") or {})
+
+
+def test_openalex_without_key_sends_no_authorization(monkeypatch):
+    monkeypatch.delenv("OPENALEX_API_KEY", raising=False)
+    monkeypatch.setattr(oa, "openalex_slot", lambda: True)
+    seen = {}
+
+    def fake_get(url, **kwargs):
+        seen.update(kwargs["headers"])
+        return _fake_response(json_data={"results": []})
+
+    monkeypatch.setattr(oa._session, "get", fake_get)
+    oa.search("transformers")
+    assert "Authorization" not in seen
 
 
 def test_works_in_range_empty_query_makes_no_call(monkeypatch):

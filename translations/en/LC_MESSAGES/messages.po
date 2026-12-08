@@ -4648,6 +4648,13 @@ msgstr "Translated with the built-in dictionary."
 msgid "e.g. magnesium bisglycinate"
 msgstr "e.g. magnesium bisglycinate"
 
+msgid ""
+"The data source (OpenAlex) could not be reached or refused the request. "
+"Try again later."
+msgstr ""
+"The data source (OpenAlex) could not be reached or refused the request. "
+"Try again later."
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

@@ -974,3 +974,29 @@ def test_oa_share_is_none_rather_than_zero_when_unknown(app, db, clean_user, mon
         )
         report_service.run_report(report)
         assert report.stats["oa_share"] is None
+
+
+@pytest.mark.parametrize(
+    "error, friendly",
+    [("HTTPError", True), ("ConnectionError", True), ("ValueError", False)],
+)
+def test_failed_report_explains_a_network_error(auth_client, db, error, friendly):
+    """`report.error` is a class name. A reader saw a bare "HTTPError" when
+    OpenAlex refused a request; the network ones now get a sentence, and the
+    name stays for debugging."""
+    client, uid = auth_client
+    row = Report(
+        user_id=uid,
+        kind="topic",
+        title="t",
+        params={"keywords": ["x"], "years": 2},
+        status="error",
+        error=error,
+    )
+    db.session.add(row)
+    db.session.commit()
+
+    body = client.get(f"/papers/reports/{row.id}?lang=en").get_data(as_text=True)
+
+    assert f"<code>{error}</code>" in body
+    assert ('data-testid="report-error-source"' in body) is friendly
