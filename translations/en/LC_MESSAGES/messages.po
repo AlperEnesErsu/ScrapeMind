@@ -4655,6 +4655,75 @@ msgstr ""
 "The data source (OpenAlex) could not be reached or refused the request. "
 "Try again later."
 
+msgid "Semantic Scholar recommendations are unavailable right now."
+msgstr "Semantic Scholar recommendations are unavailable right now."
+
+msgid ""
+"Semantic search needs an embedding provider, and none is configured — "
+"these are keyword matches."
+msgstr ""
+"Semantic search needs an embedding provider, and none is configured — "
+"these are keyword matches."
+
+msgid ""
+"None of your papers has a semantic vector yet, so these are keyword "
+"matches. Vectors are added in the background once an embedding provider "
+"is set up."
+msgstr ""
+"None of your papers has a semantic vector yet, so these are keyword "
+"matches. Vectors are added in the background once an embedding provider "
+"is set up."
+
+msgid ""
+"Same-named researchers are listed separately — institution and topics "
+"tell them apart. Open one to see their papers."
+msgstr ""
+"Same-named researchers are listed separately — institution and topics "
+"tell them apart. Open one to see their papers."
+
+msgid "Researcher"
+msgstr "Researcher"
+
+msgid "Following — manage"
+msgstr "Following — manage"
+
+msgid "Adds their recent papers to your feed now, and new ones every night."
+msgstr "Adds their recent papers to your feed now, and new ones every night."
+
+msgid ""
+"Straight from OpenAlex. Nothing is saved until you add a paper to your "
+"library."
+msgstr ""
+"Straight from OpenAlex. Nothing is saved until you add a paper to your "
+"library."
+
+msgid "Newest"
+msgstr "Newest"
+
+msgid "Most cited"
+msgstr "Most cited"
+
+msgid "OpenAlex lists no papers for this researcher."
+msgstr "OpenAlex lists no papers for this researcher."
+
+msgid "Papers"
+msgstr "Papers"
+
+#, python-format
+msgid ""
+"Now following %(name)s. OpenAlex could not be reached for their papers — "
+"they will arrive with tonight's check."
+msgstr ""
+"Now following %(name)s. OpenAlex could not be reached for their papers — "
+"they will arrive with tonight's check."
+
+#, python-format
+msgid "Now following %(name)s — %(n)s of their papers were added to your feed."
+msgstr "Now following %(name)s — %(n)s of their papers were added to your feed."
+
+msgid "Researchers with this name"
+msgstr "Researchers with this name"
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

@@ -105,6 +105,19 @@
   </button>
 </form>
 
+{% if semantic_status %}
+  {# The checkbox was on, but nothing was ranked by meaning — say why,
+     instead of letting keyword results pass for semantic ones. #}
+  <div class="alert alert-info py-2 small" role="status">
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+    {% if semantic_status == 'no_provider' %}
+      {{ _('Semantic search needs an embedding provider, and none is configured — these are keyword matches.') }}
+    {% else %}
+      {{ _('None of your papers has a semantic vector yet, so these are keyword matches. Vectors are added in the background once an embedding provider is set up.') }}
+    {% endif %}
+  </div>
+{% endif %}
+
 <p class="small text-muted">{{ results.total }} {{ _('results') }}</p>
 
 {% if results.items %}

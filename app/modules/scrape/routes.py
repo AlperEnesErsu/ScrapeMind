@@ -66,8 +66,12 @@ from app.modules.scrape.views.authors import (  # noqa: E402, F401
     submit_group_report,
 )
 from app.modules.scrape.views.live_search import (  # noqa: E402, F401
+    follow_message,
+    live_author,
+    live_author_follow,
     live_search,
     live_search_add,
+    live_search_authors,
     live_search_results,
 )
 from app.modules.scrape.views.paper_actions import (  # noqa: E402, F401

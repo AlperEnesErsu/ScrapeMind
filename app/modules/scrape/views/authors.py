@@ -48,7 +48,7 @@ def _render_authors_tab(*, search_query: str | None = None, search_results=None,
 @scrape_bp.route("/profile/authors/follow", methods=["POST"])
 @login_required
 def submit_author_follow():
-    from app.modules.scrape.service import follow_author
+    from app.modules.scrape.service import backfill_new_follow, follow_author
 
     form = FollowAuthorForm()
     if not form.validate_on_submit():
@@ -61,9 +61,11 @@ def submit_author_follow():
         return routes._render_authors_tab(flash_kind="danger", flash_msg=_(error))
 
     log_action("user.author_followed", entity_type="user_author", entity_id=str(row.id))
+    # Their recent papers now, not after tonight's run: a follow that shows
+    # nothing until tomorrow reads as a follow that did nothing.
+    added = backfill_new_follow(current_user, row)
     return routes._render_authors_tab(
-        flash_kind="success",
-        flash_msg=_("Now following %(name)s.", name=row.author_name),
+        flash_kind="success", flash_msg=routes.follow_message(row, added)
     )
 
 

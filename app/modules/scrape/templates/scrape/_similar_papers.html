@@ -1,8 +1,10 @@
 {# Similar Papers panel — HTMX-loaded so the S2 network call never blocks the
    detail page. `internal` = the user's own library; `external` = Semantic
-   Scholar recommendations (PaperPayload, link out to source). #}
-{% if internal or external %}
-<div class="mt-4 pt-4 border-top">
+   Scholar recommendations (PaperPayload, link out to source).
+   `external_unavailable`: S2 could not answer — said, with a retry, rather
+   than the panel vanishing as if nothing were similar. #}
+{% if internal or external or external_unavailable %}
+<div class="mt-4 pt-4 border-top similar-papers">
   <h6 class="fw-semibold mb-3">
     <i class="bi bi-journal-bookmark me-2 text-primary"></i>{{ _('Similar Papers') }}
   </h6>
@@ -57,6 +59,14 @@
         </div>
       </div>
     {% endfor %}
+  </div>
+  {% elif external_unavailable %}
+  <div class="small text-muted d-flex flex-wrap align-items-center gap-2" role="status">
+    <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+    {{ _('Semantic Scholar recommendations are unavailable right now.') }}
+    <button type="button" class="btn btn-link btn-sm p-0"
+            hx-get="{{ url_for('scrape.similar', user_paper_id=r.id) }}"
+            hx-target="closest .similar-papers" hx-swap="outerHTML">{{ _('Try again') }}</button>
   </div>
   {% endif %}
 </div>

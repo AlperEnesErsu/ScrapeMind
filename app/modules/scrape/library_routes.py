@@ -32,6 +32,7 @@ from app.modules.scrape.service import (
     papers_to_bibtex,
     papers_to_csv,
     search_user_papers_query,
+    semantic_search_status,
 )
 
 library_bp = Blueprint("library", __name__, template_folder="templates")
@@ -209,6 +210,8 @@ def search():
     return render_template(
         "library/search.html",
         results=results,
+        # Only asked when it matters: a semantic search with a query.
+        semantic_status=semantic_search_status(current_user) if (semantic and q) else None,
         sources=distinct_user_sources(current_user),
         filters={
             "q": q,

@@ -318,6 +318,37 @@ def _apply_semantic_search(query, q: str, user: User):
     return query, True
 
 
+def semantic_search_status(user: User) -> str | None:
+    """Why a semantic search would not be semantic, or None when it can be.
+
+    `_apply_semantic_search` quietly falls back to plain text matching when
+    it has no query vector, and ranks nothing by meaning when the library has
+    no comparable vectors — either way the checkbox looks like it worked and
+    returned what the keyword search returns. The page names the reason:
+
+    * `"no_provider"` — no embedding provider/key is configured, so no query
+      can be turned into a vector.
+    * `"no_vectors"` — a provider is configured but none of the user's papers
+      has a vector from the current model yet (the backfill has not run).
+    """
+    from app.modules.scrape.embedding_service import (
+        current_embedding_model,
+        is_embedding_enabled,
+    )
+
+    if not is_embedding_enabled(user):
+        return "no_provider"
+    has_vectors = db.session.query(
+        _live_library_query(user)
+        .filter(
+            Paper.embedding.is_not(None),
+            Paper.embedding_model == current_embedding_model(),
+        )
+        .exists()
+    ).scalar()
+    return None if has_vectors else "no_vectors"
+
+
 def distinct_user_sources(user: User) -> list[str]:
     """The sources present in this user's library — powers the filter dropdown
     so it never offers a source the user has no papers from."""

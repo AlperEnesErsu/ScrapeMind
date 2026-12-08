@@ -1765,6 +1765,42 @@ def test_fetch_similar_papers_returns_payloads(monkeypatch):
     assert recs[0].title == "Attention Is All You Need"  # newline flattened, like search()
 
 
+def test_fetch_similar_papers_retries_a_reset_connection(monkeypatch):
+    ok = SimpleNamespace(status_code=200, json=lambda: {"recommendedPapers": [_SS_ITEM]})
+    answers = [requests.ConnectionError("reset by peer"), ok]
+
+    def fake_get(*a, **kw):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    monkeypatch.setattr(ss.time, "sleep", lambda s: None)
+    assert len(ss.fetch_similar_papers("10.1000/182")) == 1
+
+
+def test_fetch_similar_papers_says_when_s2_cannot_answer(monkeypatch):
+    calls = []
+
+    def throttled(*a, **kw):
+        calls.append(1)
+        return SimpleNamespace(status_code=429, json=lambda: {})
+
+    monkeypatch.setattr(requests, "get", throttled)
+    monkeypatch.setattr(ss.time, "sleep", lambda s: None)
+    with pytest.raises(ss.SimilarUnavailableError):
+        ss.fetch_similar_papers("10.1000/182")
+    assert len(calls) == 2  # one retry, then give up
+
+
+def test_fetch_similar_papers_unknown_paper_is_no_recommendations(monkeypatch):
+    monkeypatch.setattr(
+        requests, "get", lambda *a, **kw: SimpleNamespace(status_code=404, json=lambda: {})
+    )
+    assert ss.fetch_similar_papers("10.1000/unknown") == []
+
+
 # ----------------------------------------------------------------------------
 # YouTube channels (youtube_channel_source) — channel resolution, channel-feed
 # ingestion via rss_source.fetch_feed_conditional, and yt-dlp transcripts.
