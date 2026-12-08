@@ -4648,6 +4648,25 @@ msgstr "Translated with the built-in dictionary."
 msgid "e.g. magnesium bisglycinate"
 msgstr "e.g. magnesium bisglycinate"
 
+msgid "Semantic Scholar recommendations are unavailable right now."
+msgstr "Semantic Scholar recommendations are unavailable right now."
+
+msgid ""
+"Semantic search needs an embedding provider, and none is configured — "
+"these are keyword matches."
+msgstr ""
+"Semantic search needs an embedding provider, and none is configured — "
+"these are keyword matches."
+
+msgid ""
+"None of your papers has a semantic vector yet, so these are keyword "
+"matches. Vectors are added in the background once an embedding provider "
+"is set up."
+msgstr ""
+"None of your papers has a semantic vector yet, so these are keyword "
+"matches. Vectors are added in the background once an embedding provider "
+"is set up."
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

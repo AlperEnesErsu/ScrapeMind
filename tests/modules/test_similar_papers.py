@@ -118,9 +118,59 @@ def test_similar_survives_s2_failure(client, ctx, monkeypatch):
     )
     _login(client, ctx["user"])
     r = client.get(f"/papers/{ctx['main_id']}/similar")
-    # A flaky S2 must not 500 the panel — internal results still render.
+    # A flaky S2 must not 500 the panel — internal results still render,
+    # and the panel says S2 did not answer instead of looking empty.
     assert r.status_code == 200
-    assert "Sibling Paper" in r.get_data(as_text=True)
+    body = r.get_data(as_text=True)
+    assert "Sibling Paper" in body
+    assert f'hx-get="/papers/{ctx["main_id"]}/similar"' in body  # the retry
+
+
+def test_an_unavailable_s2_still_shows_the_panel_alone(client, ctx, monkeypatch, db):
+    # Without a library sibling, the old panel rendered nothing at all.
+    db.session.execute(
+        text("DELETE FROM user_papers WHERE matched_keyword = 'rl' AND id != :id"),
+        {"id": ctx["main_id"]},
+    )
+    db.session.commit()
+
+    def _boom(*a, **k):
+        raise RuntimeError("connection reset")
+
+    monkeypatch.setattr(
+        "app.modules.scrape.sources.semantic_scholar_source.fetch_similar_papers", _boom
+    )
+    _login(client, ctx["user"])
+    body = client.get(f"/papers/{ctx['main_id']}/similar").get_data(as_text=True)
+    assert 'role="status"' in body
+
+
+def test_no_recommendations_and_no_siblings_renders_nothing(client, ctx, monkeypatch, db):
+    db.session.execute(
+        text("DELETE FROM user_papers WHERE matched_keyword = 'rl' AND id != :id"),
+        {"id": ctx["main_id"]},
+    )
+    db.session.commit()
+    monkeypatch.setattr(
+        "app.modules.scrape.sources.semantic_scholar_source.fetch_similar_papers",
+        lambda *a, **k: [],
+    )
+    _login(client, ctx["user"])
+    assert client.get(f"/papers/{ctx['main_id']}/similar").get_data(as_text=True).strip() == ""
+
+
+def test_a_supplement_doi_asks_s2_for_the_article(client, ctx, monkeypatch, db):
+    paper = db.session.get(UserPaper, ctx["main_id"]).paper
+    paper.doi = "10.1021/acs.jctc.5c00089.s001"
+    db.session.commit()
+    asked = []
+    monkeypatch.setattr(
+        "app.modules.scrape.sources.semantic_scholar_source.fetch_similar_papers",
+        lambda pid, **k: asked.append(pid) or [],
+    )
+    _login(client, ctx["user"])
+    client.get(f"/papers/{ctx['main_id']}/similar")
+    assert asked == ["10.1021/acs.jctc.5c00089"]
 
 
 def test_similar_is_ownership_scoped(client, ctx):

@@ -4685,6 +4685,25 @@ msgstr "Yerleşik sözlükle çevrildi."
 msgid "e.g. magnesium bisglycinate"
 msgstr "ör. magnezyum bisglisinat"
 
+msgid "Semantic Scholar recommendations are unavailable right now."
+msgstr "Semantic Scholar önerileri şu anda alınamıyor."
+
+msgid ""
+"Semantic search needs an embedding provider, and none is configured — "
+"these are keyword matches."
+msgstr ""
+"Anlamsal arama bir embedding sağlayıcısı gerektiriyor ve yapılandırılmış "
+"bir sağlayıcı yok — bunlar anahtar kelime eşleşmeleri."
+
+msgid ""
+"None of your papers has a semantic vector yet, so these are keyword "
+"matches. Vectors are added in the background once an embedding provider "
+"is set up."
+msgstr ""
+"Makalelerinin hiçbirinin henüz anlamsal vektörü yok, bu yüzden bunlar "
+"anahtar kelime eşleşmeleri. Bir embedding sağlayıcısı kurulduğunda "
+"vektörler arka planda eklenir."
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

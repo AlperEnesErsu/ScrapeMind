@@ -89,6 +89,7 @@ from app.modules.scrape.service.library import (  # noqa: F401
     list_user_papers,
     list_user_papers_in_window,
     search_user_papers_query,
+    semantic_search_status,
 )
 from app.modules.scrape.service.live_search import (  # noqa: F401
     LIVE_SOURCES,
