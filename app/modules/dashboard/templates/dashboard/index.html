@@ -103,7 +103,7 @@
           <tbody>
             {% for log in recent_logs %}
             <tr>
-              <td class="small text-muted">{{ log.created_at.strftime('%d.%m %H:%M') }}</td>
+              <td class="small text-muted">{{ log.created_at | datetimeformat('dd.MM HH:mm') }}</td>
               <td class="small">{{ log.user_id or '—' }}</td>
               <td class="small">{{ humanize_action(log.action) }}</td>
               <td class="small">{{ log.entity_type }}{% if log.entity_id %}#{{ log.entity_id }}{% endif %}</td>
@@ -128,7 +128,7 @@
         <div class="text-muted small">{{ _('Last login') }}</div>
         {% if last_login_user %}
           <div class="fw-semibold">{{ last_login_user.username }}</div>
-          <div class="small text-muted">{{ last_login_user.last_login_at.strftime('%d.%m.%Y %H:%M') }}</div>
+          <div class="small text-muted">{{ last_login_user.last_login_at | datetimeformat('dd.MM.yyyy HH:mm') }}</div>
         {% else %}
           <div class="text-muted">—</div>
         {% endif %}

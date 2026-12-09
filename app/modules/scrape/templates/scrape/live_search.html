@@ -61,7 +61,7 @@
         <div class="d-flex align-items-center gap-2 text-muted small py-3">
           <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
           {% set _labels = [] %}
-          {% for name in sources %}{% set _ = _labels.append(source_meta.get(name, {}).get('label', name)) %}{% endfor %}
+          {% for name in sources %}{% set _ignored = _labels.append(_(source_meta.get(name, {}).get('label', name))) %}{% endfor %}
           {{ _('Searching %(sources)s…', sources=_labels|join(', ')) }}
         </div>
         <!-- live-results:end -->

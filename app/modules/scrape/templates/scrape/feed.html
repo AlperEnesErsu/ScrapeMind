@@ -28,7 +28,9 @@
   <button type="button" class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="collapse" data-bs-target="#add-link-collapse" aria-expanded="false" aria-controls="add-link-collapse">
     <i class="bi bi-plus-circle me-1"></i>{{ _('Add Link') }}
   </button>
-  <form method="post" action="{{ url_for('scrape.run_now') }}" class="m-0">
+  {# id'd so the empty state's button can submit it: that button sits inside
+     the bulk-actions form, and forms cannot nest. #}
+  <form method="post" action="{{ url_for('scrape.run_now') }}" class="m-0" id="run-now-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn btn-sm btn-primary">
       <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Scrape now') }}
@@ -156,14 +158,24 @@
           {{ _('Star papers from the discover feed — they will collect here.') }}
         {% elif view == 'dismissed' %}
           {{ _('Papers you hide will be listed here so you can recover them.') }}
+        {% elif user_keywords %}
+          {# Interests exist: telling this reader to add some was the old
+             text's mistake. What is missing is a scan. #}
+          {{ _('Your interests are set. Scan now, or wait for tonight\'s automatic scan.') }}
         {% else %}
           {{ _('Add some research interests in your profile, then hit "Scrape now".') }}
         {% endif %}
       </p>
       {% if view != 'favorites' and view != 'dismissed' %}
-      <a href="{{ url_for('settings.workspace', tab='interests') }}" class="btn btn-sm btn-outline-primary">
-        <i class="bi bi-tags me-1"></i>{{ _('Add interests') }}
-      </a>
+        {% if user_keywords %}
+        <button type="submit" form="run-now-form" class="btn btn-sm btn-primary" data-testid="empty-run-now">
+          <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Scrape now') }}
+        </button>
+        {% else %}
+        <a href="{{ url_for('settings.workspace', tab='interests') }}" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-tags me-1"></i>{{ _('Add interests') }}
+        </a>
+        {% endif %}
       {% endif %}
     </div>
     {% endif %}

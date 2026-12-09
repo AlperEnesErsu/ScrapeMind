@@ -3,7 +3,7 @@
 <div id="note-{{ n.id }}" class="note-card note-card--{{ n.tag or 'default' }} mb-2">
   <p class="note-card__body small mb-1">{{ n.body }}</p>
   <div class="note-card__foot d-flex align-items-center gap-2">
-    <span class="small text-muted">{{ n.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+    <span class="small text-muted">{{ n.created_at | datetimeformat('dd.MM.yyyy HH:mm') }}</span>
     {% if n.tag %}
     <span class="note-tag note-tag--{{ n.tag }} ms-1">{{ n.tag }}</span>
     {% endif %}
