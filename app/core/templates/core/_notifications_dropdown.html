@@ -2,7 +2,7 @@
   <li class="p-2 border-bottom notif-item">
     <div class="d-flex justify-content-between align-items-start">
       <span class="small fw-semibold text-body">{{ n.title }}</span>
-      <span class="small text-muted font-monospace fs-2xs">{{ n.created_at.strftime('%H:%M') }}</span>
+      <span class="small text-muted font-monospace fs-2xs">{{ n.created_at | datetimeformat('HH:mm') }}</span>
     </div>
     <div class="small text-muted mt-1 fs-sm text-break">{{ n.message }}</div>
   </li>

@@ -4761,6 +4761,26 @@ msgstr "Artık %(name)s takip ediliyor — %(n)s makalesi akışına eklendi."
 msgid "Researchers with this name"
 msgstr "Bu adı taşıyan araştırmacılar"
 
+msgid "Scan complete"
+msgstr "Tarama tamamlandı"
+
+#, python-format
+msgid "New papers added to your feed: %(num)s."
+msgstr "Akışınıza eklenen yeni makale: %(num)s."
+
+msgid "No new papers this time."
+msgstr "Bu sefer yeni makale yok."
+
+#, python-format
+msgid "Could not reach %(sources)s; they will be tried again on the next scan."
+msgstr ""
+"Şu kaynaklara ulaşılamadı: %(sources)s. Bir sonraki taramada yeniden "
+"denenecek."
+
+#, python-format
+msgid "Results per source: %(sources)s."
+msgstr "Kaynak başına sonuç: %(sources)s."
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

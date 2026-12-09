@@ -4,12 +4,57 @@ from __future__ import annotations
 
 import structlog
 from flask import current_app
+from flask_babel import force_locale
+from flask_babel import gettext as _
 
 from app.core.models.user import User
 from app.tasks import celery_app
 from app.tasks.fanout import fan_out
 
 logger = structlog.get_logger()
+
+
+def _source_label(name: str) -> str:
+    from app.modules.scrape.sources import SOURCE_META
+
+    label = (SOURCE_META.get(name) or {}).get("label")
+    return _(label) if label else name
+
+
+def scan_notification(res: dict) -> tuple[str, str]:
+    """Title and text of the "scan finished" notification, in the active
+    locale (the caller wraps this in `force_locale`).
+
+    `res["sources"]` maps a source id to its hit count, -1 meaning that source
+    failed. The text names sources by their label, lists only those that
+    found something, and says which ones could not be reached -- the old text
+    listed every source id that did not fail, zero-hit ones included, and was
+    silent about the ones that did.
+    """
+    sources = res.get("sources") or {}
+    linked = int(res.get("linked") or 0)
+
+    parts = [
+        (
+            _("New papers added to your feed: %(num)s.", num=linked)
+            if linked
+            else _("No new papers this time.")
+        )
+    ]
+    # Results each source returned -- not new papers: most are usually ones
+    # the feed already has, which is why the first sentence counts `linked`.
+    found = [f"{_source_label(n)} {c}" for n, c in sources.items() if c and c > 0]
+    if found:
+        parts.append(_("Results per source: %(sources)s.", sources=", ".join(found)))
+    failed = [_source_label(n) for n, c in sources.items() if c is not None and c < 0]
+    if failed:
+        parts.append(
+            _(
+                "Could not reach %(sources)s; they will be tried again on the next scan.",
+                sources=", ".join(failed),
+            )
+        )
+    return _("Scan complete"), " ".join(parts)
 
 
 @celery_app.task(
@@ -56,19 +101,14 @@ def run_for_user(
             res = scrape_for_user(user, max_results=max_results)
             apply_scan_result(run, res)
 
+        from app.core.i18n.utils import recipient_locale
         from app.core.models.notification import add_notification
 
-        # Kaç source başarıyla çalıştı? (-1 = o source hata verdi)
-        sources = res.get("sources", {})
-        ok_sources = [name for name, n in sources.items() if n >= 0]
-        add_notification(
-            user.id,
-            title="Tarama Tamamlandı",
-            message=(
-                f"Tarama tamamlandı ({', '.join(ok_sources) or 'kaynak yok'}). "
-                f"{res.get('linked', 0)} yeni makale feed'inize eklendi."
-            ),
-        )
+        # The text is stored, so it is written once, in the *recipient's*
+        # language -- a worker has no request to take a locale from.
+        with force_locale(recipient_locale(user)):
+            title, message = scan_notification(res)
+        add_notification(user.id, title=title, message=message)
         return res
     except Exception as exc:  # noqa: BLE001
         logger.exception("scrape_failed", user_id=user_id)

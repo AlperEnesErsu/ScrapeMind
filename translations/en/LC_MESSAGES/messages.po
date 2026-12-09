@@ -4724,6 +4724,24 @@ msgstr "Now following %(name)s — %(n)s of their papers were added to your feed
 msgid "Researchers with this name"
 msgstr "Researchers with this name"
 
+msgid "Scan complete"
+msgstr "Scan complete"
+
+#, python-format
+msgid "New papers added to your feed: %(num)s."
+msgstr "New papers added to your feed: %(num)s."
+
+msgid "No new papers this time."
+msgstr "No new papers this time."
+
+#, python-format
+msgid "Could not reach %(sources)s; they will be tried again on the next scan."
+msgstr "Could not reach %(sources)s; they will be tried again on the next scan."
+
+#, python-format
+msgid "Results per source: %(sources)s."
+msgstr "Results per source: %(sources)s."
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 
