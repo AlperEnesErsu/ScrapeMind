@@ -310,6 +310,38 @@ def test_untranslated_keyword_is_still_searched_as_typed(db, clean_user):
     assert alias["transformer"] == "transformer"
 
 
+def test_turkish_keyword_without_translation_is_read_by_the_rules(db, clean_user):
+    """No LLM, no lexicon hit: the scan still searches English, the way the
+    live search reads the same words."""
+    (kw,) = _follow(db, clean_user, "tıbbi görüntü segmentasyonu")
+    terms, alias = keyword_search_terms([kw], "arxiv")
+    assert terms == ["medical image segmentation", "tıbbi görüntü segmentasyonu"]
+    assert alias["medical image segmentation"] == "tıbbi görüntü segmentasyonu"
+
+    terms, _alias = keyword_search_terms([kw], "semantic_scholar")
+    assert terms == ["medical image segmentation"]
+
+
+def test_partly_readable_keyword_is_searched_as_typed(db, clean_user):
+    """ "kalp yetmezliği" reads as "heart" plus a word the rules cannot read.
+    Searching "heart" alone would fill the feed with unrelated cardiology."""
+    (kw,) = _follow(db, clean_user, "kalp yetmezliği")
+    terms, _alias = keyword_search_terms([kw], "semantic_scholar")
+    assert terms == ["kalp yetmezliği"]
+
+
+def test_rule_reading_is_never_stored_on_the_keyword(db, clean_user):
+    """A stored rule reading would stop `ensure_keyword_translations` from
+    asking the LLM once one is configured."""
+    (kw,) = _follow(db, clean_user, "yapay zeka")
+    kw.value_en = None
+    db.session.commit()
+    keyword_search_terms([kw], "arxiv")
+    db.session.refresh(kw)
+    assert kw.value_en is None
+    assert kw.translated_at is None
+
+
 def test_two_interests_sharing_an_english_term_query_it_once(db, clean_user):
     a, b = _follow(db, clean_user, "yapay zeka", "yapay zekâ")
     a.value_en = b.value_en = "artificial intelligence"
@@ -362,3 +394,30 @@ def test_scrape_queries_the_english_term_and_attributes_it_back(db, clean_user, 
 
     link = UserPaper.query.filter_by(user_id=clean_user.id).one()
     assert link.matched_keyword == "kalp yetmezliği"
+
+
+def test_scrape_without_ai_searches_the_rule_reading(db, clean_user, monkeypatch):
+    monkeypatch.setattr(ai_service, "is_ai_enabled", lambda user=None: False)
+    (kw,) = _follow(db, clean_user, "tıbbi görüntü segmentasyonu")
+
+    seen: list[list[str]] = []
+
+    def _search(keywords, *, max_results=25):  # noqa: ARG001
+        seen.append(list(keywords))
+        return [_payload("2401.66666", title="Medical image segmentation with transformers")]
+
+    monkeypatch.setattr(
+        "app.modules.scrape.service.source_prefs.enabled_sources",
+        lambda: {"arxiv": SimpleNamespace(SOURCE_NAME="arxiv", search_for_keywords=_search)},
+    )
+
+    result = scrape_for_user(clean_user)
+    assert result["linked"] == 1
+    assert seen[0][0] == "medical image segmentation"
+
+    from app.modules.scrape.models import UserPaper
+
+    link = UserPaper.query.filter_by(user_id=clean_user.id).one()
+    assert link.matched_keyword == "tıbbi görüntü segmentasyonu"
+    db.session.refresh(kw)
+    assert kw.value_en is None
