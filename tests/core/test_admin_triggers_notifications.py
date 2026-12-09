@@ -130,6 +130,23 @@ def test_all_notifications_page_lists_history(client, admin, db):
     assert "Title 0" in body and "Title 2" in body
 
 
+def test_notification_times_are_shown_in_local_time(client, admin, db):
+    """`created_at` is stored in UTC. It used to be printed with `strftime`,
+    so a scan finishing at 23:57 in Istanbul read "20:57"."""
+    from datetime import datetime
+
+    noti = add_notification(admin.id, "Timed", "at a known instant")
+    noti.created_at = datetime(2026, 12, 8, 20, 57)  # UTC
+    db.session.commit()
+    _login(client, admin.id)
+
+    body = client.get("/notifications/all").get_data(as_text=True)
+
+    assert client.application.config["BABEL_DEFAULT_TIMEZONE"] == "Europe/Istanbul"
+    assert "2026-12-08 23:57" in body
+    assert "2026-12-08 20:57" not in body
+
+
 def test_all_notifications_does_not_mark_read(client, admin, db):
     """Unlike the dropdown, opening the full page must not clear unread state."""
     add_notification(admin.id, "Unread", "still unread")
