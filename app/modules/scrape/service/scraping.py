@@ -12,6 +12,7 @@ from app.core.models.user import User
 from app.extensions import db
 from app.modules.academic.service import list_user_keywords
 from app.modules.scrape.models import Paper
+from app.modules.scrape.query_translit import loanword_query
 from app.modules.scrape.service.papers import link_user_papers, upsert_paper
 from app.modules.scrape.service.source_prefs import user_enabled_sources
 
@@ -87,6 +88,32 @@ def ensure_keyword_translations(keywords: list, *, user: User | None = None) -> 
     return filled
 
 
+def rule_based_english(keyword) -> str | None:
+    """English form of a not-yet-translated keyword, read with the
+    deterministic rules in `query_translit` -- or None.
+
+    Without an LLM, `ensure_keyword_translations` only has the small lexicon,
+    so a Turkish interest like "tıbbi görüntü segmentasyonu" used to be
+    searched as typed and the feed filled with Turkish-language papers. The
+    live search already reads such queries with `loanword_query`; this gives
+    the scan the same reading.
+
+    Only a *complete* reading counts: "kalp yetmezliği" reads as "heart" with
+    "yetmezliği" left over, and searching "heart" would bury the feed in
+    unrelated cardiology. Never stored on the row: `value_en` set by a rule
+    would stop `ensure_keyword_translations` from ever asking the LLM once
+    one is configured, so this is recomputed per scan -- it is pure and cheap.
+    """
+    if (getattr(keyword, "value_en", None) or "").strip():
+        return None
+    value = (getattr(keyword, "value", None) or "").strip()
+    reading = loanword_query(value)
+    if reading is None or reading.untranslated:
+        return None
+    guess = reading.guess.strip()
+    return guess if guess and guess.lower() != value.lower() else None
+
+
 def keyword_search_terms(keywords: list, source_name: str) -> tuple[list[str], dict[str, str]]:
     """Terms to query `source_name` with, plus a lowercased term -> original
     keyword map for attribution.
@@ -94,13 +121,17 @@ def keyword_search_terms(keywords: list, source_name: str) -> tuple[list[str], d
     Per-request-per-keyword sources get one term each (English if we have it);
     everything else gets the full expansion. Deduplicated across keywords, so
     two interests that translate to the same English term don't double the
-    query.
+    query. A keyword with no stored translation is read with
+    `rule_based_english`, and that reading goes first.
     """
     per_request = source_name in _PER_KEYWORD_REQUEST_SOURCES
     terms: list[str] = []
     alias: dict[str, str] = {}
     for kw in keywords:
-        expansion = kw.search_terms if hasattr(kw, "search_terms") else [kw.value]
+        expansion = list(kw.search_terms if hasattr(kw, "search_terms") else [kw.value])
+        english = rule_based_english(kw)
+        if english:
+            expansion.insert(0, english)
         if per_request:
             expansion = expansion[:1]
         for term in expansion:
