@@ -8,7 +8,9 @@
        aria-label="{{ _('Back') }}">
       <i class="bi bi-arrow-left"></i>
     </a>
-    <span class="small text-muted">{{ _('Discover') }} → {{ r.paper.source }}</span>
+    {% set _source_label = source_meta.get(r.paper.source, {}).get('label') %}
+    {% set _source_name = _(_source_label) if _source_label else r.paper.source %}
+    <span class="small text-muted">{{ _('Discover') }} → {{ _source_name }}</span>
 
     <div class="ms-auto d-flex align-items-center gap-2">
       {% include 'scrape/_favorite_button.html' %}
@@ -32,9 +34,9 @@
   </div>
 
   <div class="paper-detail__meta mb-3">
-    <span class="badge source-badge source-{{ r.paper.source }}">{{ r.paper.source }}</span>
+    <span class="badge source-badge source-{{ r.paper.source }}">{{ _source_name }}</span>
     {% if r.paper.published_at %}
-      <span class="small text-muted">{{ r.paper.published_at.strftime('%d %B %Y') }}</span>
+      <span class="small text-muted">{{ r.paper.published_at | dateformat('d MMMM y') }}</span>
     {% endif %}
     <span class="small text-muted">·</span>
     <code class="small text-muted">{{ r.paper.external_id }}</code>

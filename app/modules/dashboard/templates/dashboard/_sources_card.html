@@ -24,8 +24,8 @@
         <label class="form-check-label flex-grow-1" for="src-{{ opt.name }}">
           <span class="fw-medium">
             {% if opt.url %}<a href="{{ opt.url }}" target="_blank" rel="noopener" class="text-decoration-none text-body">
-              <i class="bi {{ opt.icon }} me-1"></i>{{ opt.label }}
-            </a>{% else %}<i class="bi {{ opt.icon }} me-1"></i>{{ opt.label }}{% endif %}
+              <i class="bi {{ opt.icon }} me-1"></i>{{ _(opt.label) }}
+            </a>{% else %}<i class="bi {{ opt.icon }} me-1"></i>{{ _(opt.label) }}{% endif %}
           </span>
           {% if opt.desc %}<div class="small text-muted">{{ _(opt.desc) }}</div>{% endif %}
           {% if opt.topics %}

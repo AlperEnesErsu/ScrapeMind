@@ -129,7 +129,7 @@
               </td>
               <td class="text-end">{{ run.documents_seen }}</td>
               <td class="text-end">{{ run.documents_kept }}</td>
-              <td class="text-nowrap">{{ run.started_at.strftime('%Y-%m-%d %H:%M') if run.started_at else '' }}</td>
+              <td class="text-nowrap">{{ run.started_at | datetimeformat('yyyy-MM-dd HH:mm') if run.started_at else '' }}</td>
             </tr>
           {% endfor %}
         </tbody>

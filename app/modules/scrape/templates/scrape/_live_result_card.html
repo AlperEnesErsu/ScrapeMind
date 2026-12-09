@@ -14,7 +14,7 @@
     {% for s in r.sources %}
       {% set _meta = source_meta.get(s, {}) %}
       <span class="badge source-badge source-{{ s }}">
-        {% if _meta.icon %}<i class="bi {{ _meta.icon }} me-1"></i>{% endif %}{{ _meta.label or s }}
+        {% if _meta.icon %}<i class="bi {{ _meta.icon }} me-1"></i>{% endif %}{{ _(_meta.label) if _meta.label else s }}
       </span>
     {% endfor %}
     {% if _open %}

@@ -1979,15 +1979,6 @@ msgstr "Tüm kaynaklar kapalı — makale almak için en az birini aç."
 msgid "Papers get collected for you"
 msgstr "Makaleler senin için toplanıyor"
 
-msgid ""
-"ScrapeMind scans your selected sources (arXiv, Semantic Scholar, PubMed) "
-"every night and files matching papers here. In a hurry? Use \"Scrape "
-"now\" to fetch immediately."
-msgstr ""
-"ScrapeMind seçtiğin kaynakları (arXiv, Semantic Scholar, PubMed) her gece"
-" tarar ve eşleşen makaleleri buraya ekler. Acelen mi var? Hemen çekmek "
-"için \"Şimdi tara\"ya bas."
-
 msgid "Physics, CS and mathematics preprints"
 msgstr "Fizik, bilgisayar bilimi ve matematik ön baskıları"
 
@@ -4780,6 +4771,52 @@ msgstr ""
 #, python-format
 msgid "Results per source: %(sources)s."
 msgstr "Kaynak başına sonuç: %(sources)s."
+
+msgid "arXiv"
+msgstr "arXiv"
+
+msgid "Semantic Scholar"
+msgstr "Semantic Scholar"
+
+msgid "PubMed"
+msgstr "PubMed"
+
+msgid "Crossref"
+msgstr "Crossref"
+
+msgid "YouTube Videos"
+msgstr "YouTube Videoları"
+
+msgid "GitHub Trending & Repos"
+msgstr "GitHub Trendleri ve Depoları"
+
+msgid "YouTube Channels"
+msgstr "YouTube Kanalları"
+
+msgid "Scopus (discovery)"
+msgstr "Scopus (keşif)"
+
+msgid "OpenAI Blog"
+msgstr "OpenAI Blog"
+
+msgid "Google AI Blog"
+msgstr "Google AI Blog"
+
+msgid "Google DeepMind Blog"
+msgstr "Google DeepMind Blog"
+
+msgid "Hugging Face Blog"
+msgstr "Hugging Face Blog"
+
+msgid ""
+"ScrapeMind scans the sources you selected every night and files matching "
+"papers here. In a hurry? Scan now."
+msgstr ""
+"ScrapeMind seçtiğin kaynakları her gece tarar ve eşleşen makaleleri "
+"buraya ekler. Acelen mi var? Hemen tara."
+
+msgid "Your interests are set. Scan now, or wait for tonight's automatic scan."
+msgstr "İlgi alanların hazır. Şimdi tara ya da bu geceki otomatik taramayı bekle."
 
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"

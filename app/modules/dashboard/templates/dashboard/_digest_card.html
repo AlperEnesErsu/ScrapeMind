@@ -12,7 +12,7 @@
   <div class="card-body">
     {% if latest_digest %}
       <p class="small text-muted mb-2">
-        {{ latest_digest.created_at.strftime('%d.%m.%Y %H:%M') }}
+        {{ latest_digest.created_at | datetimeformat('dd.MM.yyyy HH:mm') }}
         · {{ _('%(n)s papers summarised', n=latest_digest.item_count) }}
       </p>
       {% if latest_digest.summary %}

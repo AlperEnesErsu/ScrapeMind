@@ -57,7 +57,7 @@
       <span>{{ _('Based on a %(n)s-character transcript', n=summary.transcript_chars) }}</span>
       {% endif %}
       <span>·</span>
-      <span>{{ summary.updated_at.strftime('%d.%m.%Y %H:%M') if summary.updated_at else summary.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+      <span>{{ summary.updated_at | datetimeformat('dd.MM.yyyy HH:mm') if summary.updated_at else summary.created_at | datetimeformat('dd.MM.yyyy HH:mm') }}</span>
       <button class="btn btn-sm action-btn ms-auto"
               hx-post="{{ url_for('scrape.generate_video_summary_route', user_paper_id=r.id) }}?force=1"
               hx-target="#video-summary-panel" hx-swap="outerHTML"

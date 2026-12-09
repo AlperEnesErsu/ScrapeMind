@@ -182,8 +182,19 @@
             <div>
               <h6 class="fw-semibold mb-1 {% if step2_done %}text-muted text-decoration-line-through{% endif %}">{{ _('Papers get collected for you') }}</h6>
               <p class="text-muted small mb-2">
-                {{ _('ScrapeMind scans your selected sources (arXiv, Semantic Scholar, PubMed) every night and files matching papers here. In a hurry? Use "Scrape now" to fetch immediately.') }}
+                {# No source list here: the old text named arXiv, Semantic
+                   Scholar and PubMed, and PubMed is not on by default. The
+                   sources card on this page shows the reader's real set. #}
+                {{ _('ScrapeMind scans the sources you selected every night and files matching papers here. In a hurry? Scan now.') }}
               </p>
+              {% if step1_done and not step2_done %}
+              <form method="post" action="{{ url_for('scrape.run_now') }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-primary" data-testid="onboarding-run-now">
+                  <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Scrape now') }}
+                </button>
+              </form>
+              {% endif %}
             </div>
           </div>
 
@@ -362,7 +373,7 @@
             <tbody>
               {% for log in recent_logs %}
               <tr>
-                <td class="text-muted text-nowrap px-3 py-2 fs-sm">{{ log.created_at.strftime('%d.%m %H:%M') }}</td>
+                <td class="text-muted text-nowrap px-3 py-2 fs-sm">{{ log.created_at | datetimeformat('dd.MM HH:mm') }}</td>
                 <td class="fw-semibold px-2 py-2">{{ log.user_id or '—' }}</td>
                 <td class="text-muted px-3 py-2">{{ humanize_action(log.action) }}</td>
               </tr>

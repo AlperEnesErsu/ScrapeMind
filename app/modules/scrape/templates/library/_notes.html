@@ -11,7 +11,7 @@
          class="all-notes__paper-link small">
         <i class="bi bi-file-text me-1"></i>{{ n.user_paper.paper.title }}
       </a>
-      <span class="small text-muted ms-auto">{{ n.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+      <span class="small text-muted ms-auto">{{ n.created_at | datetimeformat('dd.MM.yyyy HH:mm') }}</span>
       {% if n.tag %}<span class="note-tag note-tag--{{ n.tag }}">{{ n.tag }}</span>{% endif %}
     </div>
   </div>
