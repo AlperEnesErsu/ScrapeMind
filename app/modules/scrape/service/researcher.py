@@ -56,9 +56,9 @@ def resolve_openalex_author(ident: UserIdentifier) -> str | None:
     if not _openalex_enabled():
         return None
     data = _fetch(ident.value)
-    author_id = (data or {}).get("id")
-    if not author_id:
+    if not data or not data.get("id"):
         return None
+    author_id = data["id"]
     ident.openalex_author_id = author_id
     db.session.commit()
     _cache_put(author_id, data)

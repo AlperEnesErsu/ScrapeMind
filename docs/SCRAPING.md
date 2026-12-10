@@ -714,3 +714,28 @@ eşleştiği için Türkçe tezleri sıklıkla üst sıraya koyuyor.
 
 > NCBI ESpell denendi ve bırakıldı: "magnezyum bisglisinat" için
 > "magnesium bis glisinat" önerir, bu da iki kaynakta da sıfır sonuç verir.
+
+## 15. ORCID Doğrulama ve Araştırmacı Profili
+
+Tasarım: `docs/superpowers/specs/2026-12-10-orcid-verification-design.md`.
+
+- **Akış:** kimlikler sekmesi → "ORCID ile bağla" →
+  `/academic/profile/identifiers/orcid/connect` → orcid.org (`scope=openid`) →
+  `/academic/profile/identifiers/orcid/callback`. `state` oturuma bağlı, tek
+  kullanımlık, sabit zamanda karşılaştırılır. iD yalnızca sunucunun ORCID token
+  uç noktasından aldığı yanıttan gelir; **token'lar saklanmaz ve loglanmaz**.
+- **Yapılandırma:** `ORCID_CLIENT_ID`, `ORCID_CLIENT_SECRET`, `ORCID_BASE_URL`
+  (`os.getenv`). İkisi de boşsa iki rota 404 verir, düğme görünmez, ORCID elle
+  doğrulamasız eklenir. Yerelde `https://sandbox.orcid.org` ve sandbox
+  istemcisi; canlı istemci yalnızca HTTPS yönlendirme adresi kabul eder.
+- **Sahiplik:** `academic.service.verify_orcid`. Başka hesapta *doğrulanmış*
+  aynı iD → ret (hesap birleştirme yok). Başka hesapta *doğrulamasız* → o satır
+  silinir, sahibine kendi dilinde bildirim gider, audit `user.identifier_evicted`.
+- **Kıyas kuralı:** bir araştırmacıyı sıralayan, karşılaştıran ya da "senin
+  yayınların" diyen her kod **yalnızca `verified_orcid(user)`** kullanır.
+  Doğrulanmamış bir ORCID herkese ait olabilir; hiçbir sıralamaya girmez.
+- **Profil:** `scrape.service.researcher` doğrulanmış ORCID'i OpenAlex yazarına
+  bir kez çözer (`user_identifiers.openalex_author_id`), sayıları Redis'te 24 saat
+  tutar. OpenAlex hatası doğrulamayı geri almaz; sonraki görüntüleme yeniden dener.
+  `academic` `scrape`'i import edemediği için callback,
+  `app.extensions["orcid_verified_hooks"]` listesindeki kancaları çağırır.

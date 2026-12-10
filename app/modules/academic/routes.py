@@ -225,7 +225,9 @@ def orcid_callback():
     try:
         info = exchange_code(code, redirect_uri)
     except OrcidExchangeError:
-        return _orcid_failed("exchange_failed", "ORCID could not be reached. Please try again later.")
+        return _orcid_failed(
+            "exchange_failed", "ORCID could not be reached. Please try again later."
+        )
 
     res = verify_orcid(current_user, info["orcid"])
     if res.error:
