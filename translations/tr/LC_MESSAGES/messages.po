@@ -4818,6 +4818,63 @@ msgstr ""
 msgid "Your interests are set. Scan now, or wait for tonight's automatic scan."
 msgstr "İlgi alanların hazır. Şimdi tara ya da bu geceki otomatik taramayı bekle."
 
+msgid "Your ORCID was removed"
+msgstr "ORCID'iniz kaldırıldı"
+
+#, python-format
+msgid ""
+"%(orcid)s was verified by its owner on another account and removed from "
+"yours."
+msgstr ""
+"%(orcid)s, sahibi tarafından başka bir hesapta doğrulandı ve sizin "
+"hesabınızdan kaldırıldı."
+
+msgid "This ORCID is already verified on another account."
+msgstr "Bu ORCID başka bir hesapta zaten doğrulanmış."
+
+msgid "ORCID connection could not be verified. Please try again."
+msgstr "ORCID bağlantısı doğrulanamadı. Lütfen tekrar deneyin."
+
+msgid "ORCID connection was cancelled."
+msgstr "ORCID bağlantısı iptal edildi."
+
+msgid "ORCID could not be reached. Please try again later."
+msgstr "ORCID'e ulaşılamadı. Lütfen daha sonra tekrar deneyin."
+
+msgid "This ORCID is already verified on your account."
+msgstr "Bu ORCID hesabınızda zaten doğrulanmış."
+
+msgid "ORCID verified."
+msgstr "ORCID doğrulandı."
+
+msgid "Connect with ORCID"
+msgstr "ORCID ile bağla"
+
+msgid "Sign in at orcid.org to prove the iD is yours."
+msgstr "iD'nin size ait olduğunu kanıtlamak için orcid.org'da oturum açın."
+
+msgid ""
+"Email type sends a verification link. An ORCID added here stays "
+"unverified; connect with ORCID to verify it. Other types are stored as-"
+"is."
+msgstr ""
+"E-posta türü bir doğrulama bağlantısı gönderir. Buradan eklenen ORCID "
+"doğrulanmamış kalır; doğrulamak için ORCID ile bağlayın. Diğer türler "
+"olduğu gibi saklanır."
+
+msgid ""
+"This ORCID is registered on another account but not verified. Connect "
+"with ORCID to claim it."
+msgstr ""
+"Bu ORCID başka bir hesapta kayıtlı ama doğrulanmamış. Sahiplenmek için "
+"ORCID ile bağlayın."
+
+msgid "Your researcher profile"
+msgstr "Araştırmacı profilim"
+
+msgid "My papers"
+msgstr "Yayınlarım"
+
 msgid "Filters"
 msgstr "Filtreler"
 

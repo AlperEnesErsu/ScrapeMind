@@ -47,9 +47,9 @@ PAGES = {
     # notice is drawn too.
     "live-search": "/papers/search?q=magnezyum+bisglisinat",
     # Added with the mobile pass: none of these had ever been rendered for the
-    # audit, so their 280px reflow was never measured. (The workspace page's
-    # default tab, identifiers, is left out until its unlabelled type select
-    # is fixed -- that template is being changed by the ORCID work.)
+    # audit, so their 280px reflow was never measured. The workspace page's
+    # default tab (identifiers) carried an unlabelled type select.
+    "workspace": "/settings/workspace",
     "reports": "/papers/reports",
     "prior-art": "/papers/patents",
     "patents": "/patents/",

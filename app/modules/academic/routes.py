@@ -7,7 +7,19 @@ Kural: core, modülü import edemez — her iki yönlü bağımlılık da yasakt
 Modül → core import: OK.  Core → modül import: YASAK.
 """
 
-from flask import abort, flash, redirect, render_template, url_for
+import hmac
+import secrets
+
+from flask import (
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_babel import _
 from flask_login import current_user, login_required
 
@@ -16,6 +28,12 @@ from app.extensions import db, limiter
 from app.modules.academic import academic_bp
 from app.modules.academic.forms import AddIdentifierForm, AddKeywordForm
 from app.modules.academic.models import IdentifierType, UserIdentifier
+from app.modules.academic.orcid_oauth import (
+    OrcidExchangeError,
+    authorize_url,
+    exchange_code,
+    orcid_configured,
+)
 from app.modules.academic.service import (
     add_identifier,
     add_user_keywords_bulk,
@@ -25,6 +43,7 @@ from app.modules.academic.service import (
     make_email_verify_token,
     remove_user_keyword,
     verify_email_token,
+    verify_orcid,
 )
 
 # ------------------------------------------------------------------ #
@@ -40,7 +59,13 @@ def _identifiers_ctx():
         .all()
     )
     form.type_code.choices = [(t.code, t.name) for t in types] or [("email", "Email")]
-    return {"form": form, "identifiers": list_user_identifiers(current_user)}
+    return {
+        "form": form,
+        "identifiers": list_user_identifiers(current_user),
+        "orcid_connect_enabled": orcid_configured(),
+        # The author page belongs to scrape; link to it only when installed.
+        "author_page_available": "scrape.live_author" in current_app.view_functions,
+    }
 
 
 def _interests_ctx():
@@ -144,6 +169,97 @@ def submit_identifier_add():
         flash_kind="danger",
         **_identifiers_ctx(),
     )
+
+
+# ------------------------------------------------------------------ #
+# ORCID ile bağla (OAuth) — sahipliği kanıtlar
+# ------------------------------------------------------------------ #
+
+ORCID_STATE_KEY = "orcid_oauth_state"
+
+
+def _identifiers_tab():
+    return redirect(url_for("settings.workspace", tab="identifiers"))
+
+
+def _orcid_failed(reason: str, msgid: str):
+    log_action("user.identifier_verify_failed", changes={"reason": reason, "method": "orcid_oauth"})
+    flash(_(msgid), "danger")
+    return _identifiers_tab()
+
+
+@academic_bp.route("/profile/identifiers/orcid/connect")
+@login_required
+@limiter.limit("10 per minute")
+def orcid_connect():
+    if not orcid_configured():
+        abort(404)
+    state = secrets.token_urlsafe(32)
+    session[ORCID_STATE_KEY] = state
+    redirect_uri = url_for("academic.orcid_callback", _external=True)
+    return redirect(authorize_url(state, redirect_uri))
+
+
+@academic_bp.route("/profile/identifiers/orcid/callback")
+@login_required
+def orcid_callback():
+    if not orcid_configured():
+        abort(404)
+    # Single use: whatever happens next, this state is spent.
+    expected = session.pop(ORCID_STATE_KEY, None)
+    given = request.args.get("state", "")
+    if not expected or not hmac.compare_digest(expected, given):
+        return _orcid_failed(
+            "state_mismatch", "ORCID connection could not be verified. Please try again."
+        )
+    if request.args.get("error"):
+        flash(_("ORCID connection was cancelled."), "info")
+        return _identifiers_tab()
+    code = request.args.get("code", "")
+    if not code:
+        return _orcid_failed(
+            "missing_code", "ORCID connection could not be verified. Please try again."
+        )
+
+    redirect_uri = url_for("academic.orcid_callback", _external=True)
+    try:
+        info = exchange_code(code, redirect_uri)
+    except OrcidExchangeError:
+        return _orcid_failed(
+            "exchange_failed", "ORCID could not be reached. Please try again later."
+        )
+
+    res = verify_orcid(current_user, info["orcid"])
+    if res.error:
+        return _orcid_failed("refused", res.error)
+
+    for uid in res.evicted_user_ids:
+        log_action(
+            "user.identifier_evicted",
+            entity_type="user",
+            entity_id=str(uid),
+            changes={"orcid": info["orcid"], "method": "orcid_oauth"},
+        )
+    if res.already_verified:
+        flash(_("This ORCID is already verified on your account."), "info")
+        return _identifiers_tab()
+
+    log_action(
+        "user.identifier_verified",
+        entity_type="user_identifier",
+        entity_id=str(res.identifier.id),
+        changes={"orcid": info["orcid"], "method": "orcid_oauth"},
+    )
+    # Modules that build on a verified ORCID (scrape: OpenAlex profile) hook
+    # in here; core/academic never imports them. A hook failure must not undo
+    # or hide a verification that already succeeded.
+    for hook in current_app.extensions.get("orcid_verified_hooks", []):
+        try:
+            hook(res.identifier)
+        except Exception:  # noqa: BLE001
+            current_app.logger.exception("orcid_verified_hook_failed")
+    flash(_("ORCID verified."), "success")
+    return _identifiers_tab()
 
 
 @academic_bp.route("/profile/identifiers/<int:ident_id>/delete", methods=["POST"])

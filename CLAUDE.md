@@ -276,6 +276,10 @@ Gerekçeler: `docs/HANDOVER.md §5` · Faz 5 detayı: `docs/PHASE5.md`
 - **Yeni Celery task modülü `app/tasks/__init__.py`'deki import satırına eklenmezse**
   worker task'ı hiç görmez, hata da vermez. `TASK_ROUTES` girdisi de gerekir
 
+- **Araştırmacıyı sıralayan/kıyaslayan her kod yalnızca `academic.service.verified_orcid(user)`
+  kullanır** — doğrulanmamış ORCID herkese ait olabilir. ORCID doğrulama akışı ve
+  yapılandırması: `docs/SCRAPING.md §15`.
+
 - **`scrape.service` bir paket; testte monkeypatch edilen isim, onu *kullanan* alt modülde
   yamalanmalı.** `app.modules.scrape.service.X` gevşek bir yeniden dışa aktarımdır:
   yalnızca rotaların çağrı anında `from ...service import X` ile aldığı yerleri etkiler.

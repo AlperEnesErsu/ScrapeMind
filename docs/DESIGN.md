@@ -137,9 +137,9 @@ düşüyorlar.
 
 ### Tarayıcı denetimi (CI'da, ayrı iş olarak)
 
-`ui-audit` işi yirmi sekiz sayfayı basıp axe-core (WCAG 2.2 A/AA) ve 280/320/414px
+`ui-audit` işi yirmi dokuz sayfayı basıp axe-core (WCAG 2.2 A/AA) ve 280/320/414px
 reflow kontrolünden geçirir: panel, keşfet, kütüphane, kütüphane araması, canlı
-arama, görevler, kullanıcılar, roller, menü öğeleri, denetim kaydı, profil, üç
+arama, görevler, kullanıcılar, roller, menü öğeleri, denetim kaydı, profil, dört
 çalışma alanı sekmesi, raporlar, öğrenme haritası raporu, patent araştırması,
 Patent Takibi ve yükleme paneli, ve makale detayı — detayın **beş modunun her biri** (özgün, Türkçe, AI
 analizi, makaleye sor, atıf grafiği) dolu hâliyle, ayrıca henüz üretilmemiş

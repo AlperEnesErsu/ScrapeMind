@@ -157,6 +157,10 @@ from app.modules.scrape.service.patents import (  # noqa: F401
     scrape_patents_for_user,
     search_patents_live,
 )
+from app.modules.scrape.service.researcher import (  # noqa: F401
+    researcher_profile,
+    resolve_openalex_author,
+)
 from app.modules.scrape.service.scan_runs import (  # noqa: F401
     _COST_LLM,
     _COST_PER_FEED,
