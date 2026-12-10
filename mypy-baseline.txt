@@ -6,11 +6,13 @@
 # 95 -> 75 on 14 September 2026 (one shadowed name in create_app, three
 # annotations). 75 is the count CI reported, read from its log -- a local
 # run on a newer Python counts 3 more, see PRELAUNCH O7/O11.
+# 75 -> 69 on 10 December 2026 (annotating academic_bp, which the import
+# cycle with academic.routes left untyped at every route decorator).
 #
-# 75 -> 30 on 10 December 2026: the relationships the code reads through are
+# 69 -> 24 on 10 December 2026: the relationships the code reads through are
 # annotated `Mapped[...]` (via `app.extensions.relationship`, which keeps
 # Flask-SQLAlchemy's query class on dynamic backrefs), plus Optional narrowing.
 # What is left, roughly: 11 `db.Model` bases (typing them surfaces ~100 errors
 # in the untyped models -- its own job), 10 `int(x.get(...))` calls that rely
-# on catching TypeError for None, 6 in academic/routes.py, 2 Celery task bases.
-30
+# on catching TypeError for None, 2 Celery task bases.
+24

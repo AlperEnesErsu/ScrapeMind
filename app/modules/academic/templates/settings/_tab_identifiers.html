@@ -5,6 +5,16 @@
   {{ _('Your historical and alternate academic identities. Useful when your name, affiliation, or institutional email has changed — old papers stay linked through these. This is separate from your login email.') }}
 </p>
 
+{% if orcid_connect_enabled %}
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('academic.orcid_connect') }}" class="btn btn-outline-primary btn-sm"
+     data-testid="orcid-connect" hx-boost="false">
+    <i class="bi bi-patch-check me-1"></i>{{ _('Connect with ORCID') }}
+  </a>
+  <span class="small text-muted">{{ _('Sign in at orcid.org to prove the iD is yours.') }}</span>
+</div>
+{% endif %}
+
 {% if identifiers %}
 <ul class="list-group mb-4">
   {% for i in identifiers %}
@@ -19,11 +29,15 @@
       <strong>{{ i.value }}</strong>
       {% if i.is_verified %}
         <span class="badge rounded-pill text-bg-success-subtle text-success">{{ _('Verified') }}</span>
-      {% elif i.type.code == 'email' %}
+      {% elif i.type.code in ('email', 'orcid') %}
         <span class="badge rounded-pill text-bg-warning-subtle text-warning">{{ _('Unverified') }}</span>
       {% endif %}
     </span>
     <span class="d-flex gap-1">
+      {% if i.type.code == 'orcid' and i.is_verified and i.openalex_author_id and author_page_available %}
+        <a href="{{ url_for('scrape.live_author', author_id=i.openalex_author_id) }}"
+           class="btn btn-sm btn-outline-primary" data-testid="orcid-my-papers">{{ _('My papers') }}</a>
+      {% endif %}
       {% if i.type.code == 'email' and not i.is_verified %}
         <form hx-post="{{ url_for('academic.submit_identifier_resend', ident_id=i.id) }}"
               hx-target="#tab-content" hx-swap="innerHTML" class="d-inline">
@@ -67,6 +81,10 @@
     </div>
   </div>
   <div class="form-text">
-    {{ _('Email type sends a verification link. Other types are stored as-is for now.') }}
+    {% if orcid_connect_enabled %}
+      {{ _('Email type sends a verification link. An ORCID added here stays unverified; connect with ORCID to verify it. Other types are stored as-is.') }}
+    {% else %}
+      {{ _('Email type sends a verification link. Other types are stored as-is for now.') }}
+    {% endif %}
   </div>
 </form>

@@ -195,7 +195,7 @@ Ayrıntı: `docs/PHASE8.md`. Değiştirmeden önce bilinmesi gerekenler:
 2. Canlı öncesi kalanlar: `docs/PRELAUNCH.md` — engeller ve yüksek seviye kapandı;
    **Y4**'te yalnızca prod'da CSP zorlamasına geçiş kaldı. Orta: O6 (Scimago CSV),
    O8 (Zotero'yu gerçek hesapla dene).
-3. Küçük borç: `mypy-baseline.txt` 30'da (10 Aralık'ta 75'ten indi; kalanın dökümü dosyanın kendisinde).
+3. Küçük borç: `mypy-baseline.txt` 24'te (10 Aralık'ta 69'dan indi; kalanın dökümü dosyanın kendisinde).
 
 > ✅ **Faz 7.1 (kayıtlı arama + uyarı)** PR #64, **Faz 7.2 (Zotero aktarımı)**
 > PR #65 ile main'de. 7.1 indiği hâlde **çalışmıyordu** — uyarılar beat'te koşuyor,
@@ -275,6 +275,10 @@ Gerekçeler: `docs/HANDOVER.md §5` · Faz 5 detayı: `docs/PHASE5.md`
   dil başına cache yok — feed'de N+1 olmasın diye bilinçli
 - **Yeni Celery task modülü `app/tasks/__init__.py`'deki import satırına eklenmezse**
   worker task'ı hiç görmez, hata da vermez. `TASK_ROUTES` girdisi de gerekir
+
+- **Araştırmacıyı sıralayan/kıyaslayan her kod yalnızca `academic.service.verified_orcid(user)`
+  kullanır** — doğrulanmamış ORCID herkese ait olabilir. ORCID doğrulama akışı ve
+  yapılandırması: `docs/SCRAPING.md §15`.
 
 - **`scrape.service` bir paket; testte monkeypatch edilen isim, onu *kullanan* alt modülde
   yamalanmalı.** `app.modules.scrape.service.X` gevşek bir yeniden dışa aktarımdır:

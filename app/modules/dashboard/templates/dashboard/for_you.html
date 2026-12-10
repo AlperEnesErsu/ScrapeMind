@@ -275,6 +275,10 @@
     {% if not metrics %}
       <!-- Regular User Sidebar Panels -->
 
+      {% if has_researcher_card %}
+      <div hx-get="{{ url_for('dashboard.researcher_card') }}" hx-trigger="load" hx-swap="outerHTML"></div>
+      {% endif %}
+
       {% include 'dashboard/_interests_manager.html' %}
       {% include 'dashboard/_sources_card.html' %}
       {% include 'scrape/_source_manager_modal.html' %}

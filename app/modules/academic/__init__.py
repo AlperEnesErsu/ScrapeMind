@@ -1,6 +1,8 @@
 from flask import Blueprint
 
-academic_bp = Blueprint("academic", __name__, template_folder="templates")
+# Annotated: routes imports this name back during the import cycle below, and
+# without the annotation mypy cannot infer its type there.
+academic_bp: Blueprint = Blueprint("academic", __name__, template_folder="templates")
 
 from app.modules.academic import routes  # noqa: E402, F401
 from app.modules.academic.routes import _register_tabs  # noqa: E402

@@ -44,6 +44,9 @@ class UserIdentifier(BaseModel):
     value = db.Column(db.String(255), nullable=False)
     is_verified = db.Column(db.Boolean, nullable=False, default=False)
     verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    # OpenAlex author id ("A5…") a verified ORCID resolved to; NULL until
+    # resolved, so a failed lookup is retried on the next profile view.
+    openalex_author_id = db.Column(db.String(32), nullable=True)
 
     type = db.relationship("IdentifierType", lazy="joined")
     user = db.relationship("User", backref=db.backref("identifiers", lazy="select"))
