@@ -138,22 +138,78 @@ def test_own_orcids_lists_only_verified(db, setup, app):
         assert scrape_routes._authors_ctx()["own_orcids"] == [ORCID]
 
 
+CARD = "/researcher-card"
+
+
 def test_dashboard_card_shows_counts(db, setup, monkeypatch):
     client, user = setup
     _fake_author(monkeypatch)
     verify_orcid(user, ORCID)
-    body = client.get("/?lang=en").get_data(as_text=True)
+    body = client.get(f"{CARD}?lang=en").get_data(as_text=True)
     assert 'data-testid="researcher-card"' in body
     assert "340" in body
     assert "/search/author/A5000000001" in body
 
 
+def test_dashboard_index_never_calls_openalex(db, setup, monkeypatch):
+    """The dashboard must not wait on OpenAlex: the card loads separately."""
+    client, user = setup
+    verify_orcid(user, ORCID)
+    calls = _fake_author(monkeypatch)
+    body = client.get("/?lang=en").get_data(as_text=True)
+    assert calls == []
+    assert f'hx-get="{CARD}"' in body
+
+
 def test_dashboard_card_absent_without_verified_orcid(db, setup, monkeypatch):
     client, user = setup
-    _fake_author(monkeypatch)
+    calls = _fake_author(monkeypatch)
     add_identifier(user, "orcid", ORCID)
-    body = client.get("/?lang=en").get_data(as_text=True)
+    assert f'hx-get="{CARD}"' not in client.get("/?lang=en").get_data(as_text=True)
+    body = client.get(f"{CARD}?lang=en").get_data(as_text=True)
     assert 'data-testid="researcher-card"' not in body
+    assert calls == []
+
+
+class _FakeRedis:
+    def __init__(self):
+        self.store = {}
+
+    def get(self, key):
+        return self.store.get(key)
+
+    def setex(self, key, ttl, value):
+        self.store[key] = value
+
+
+def test_unresolvable_orcid_is_looked_up_once(db, setup, monkeypatch):
+    """An ORCID OpenAlex does not know must not cost a call on every view."""
+    from app.modules.scrape import ratelimit
+
+    _, user = setup
+    fake = _FakeRedis()
+    monkeypatch.setattr(ratelimit, "_client", lambda: fake)
+    verify_orcid(user, ORCID)
+    calls = _fake_author(monkeypatch, None)
+    assert rp.researcher_profile(user) is None
+    assert rp.researcher_profile(user) is None
+    assert len(calls) == 1
+
+
+def test_failed_counts_lookup_is_not_retried_every_view(db, setup, monkeypatch):
+    from app.modules.scrape import ratelimit
+
+    _, user = setup
+    fake = _FakeRedis()
+    monkeypatch.setattr(ratelimit, "_client", lambda: fake)
+    ident = verify_orcid(user, ORCID).identifier
+    ident.openalex_author_id = "A5000000001"
+    db.session.commit()
+    calls = _fake_author(monkeypatch, RuntimeError("openalex down"))
+    rp.researcher_profile(user)
+    prof = rp.researcher_profile(user)
+    assert prof["openalex_id"] == "A5000000001"
+    assert len(calls) == 1
 
 
 def test_identifiers_tab_links_my_papers(db, setup, monkeypatch):

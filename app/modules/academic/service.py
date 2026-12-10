@@ -168,7 +168,9 @@ def verify_orcid(user: User, orcid: str) -> OrcidVerifyResult:
     mine = next((r for r in rows if r.user_id == user.id), None)
     others = [r for r in rows if r.user_id != user.id]
 
-    if any(r.is_verified for r in others):
+    # A deleted account can never give the iD back, so its claim -- verified
+    # or not -- must not lock out the real owner.
+    if any(r.is_verified and not r.user.is_deleted for r in others):
         return OrcidVerifyResult(error=ORCID_VERIFIED_ELSEWHERE)
     if mine is not None and mine.is_verified:
         return OrcidVerifyResult(identifier=mine, already_verified=True)
@@ -185,6 +187,7 @@ def verify_orcid(user: User, orcid: str) -> OrcidVerifyResult:
         db.session.add(mine)
     mine.is_verified = True
     mine.verified_at = now
+    mine.deleted_at = None  # verified_orcid() must see what was just verified
     db.session.commit()
 
     for uid in evicted:

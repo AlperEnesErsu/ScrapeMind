@@ -10,7 +10,9 @@ import `scrape`. The academic OAuth callback reaches it through the
 
 Resolution (ORCID -> OpenAlex author id) is stored on the identifier row, so
 it costs one call per researcher, ever. The counts change, so they are cached
-in Redis for a day; with no Redis there is no cache, just a live call.
+in Redis for a day; with no Redis there is no cache, just a live call. The
+dashboard never makes that call itself: it loads the card as a separate
+HTMX fragment, so a slow OpenAlex delays the card, not the page.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from app.modules.academic.models import UserIdentifier
 logger = structlog.get_logger(__name__)
 
 PROFILE_CACHE_TTL = 24 * 3600
+MISS_TTL = 3600
 
 
 def _cache_key(openalex_id: str) -> str:
@@ -94,6 +97,30 @@ def _cache_put(openalex_id: str, data: dict) -> None:
         pass
 
 
+def _missed(value: str) -> bool:
+    from app.modules.scrape.ratelimit import _client
+
+    client = _client()
+    if client is None:
+        return False
+    try:
+        return bool(client.get(f"researcher_profile:miss:{value}"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _mark_miss(value: str) -> None:
+    from app.modules.scrape.ratelimit import _client
+
+    client = _client()
+    if client is None:
+        return
+    try:
+        client.setex(f"researcher_profile:miss:{value}", MISS_TTL, "1")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def researcher_profile(user) -> dict | None:
     """{"orcid", "openalex_id", "works_count", "cited_by_count"} for a user
     with a verified ORCID that resolves on OpenAlex; None otherwise. Counts
@@ -106,8 +133,13 @@ def researcher_profile(user) -> dict | None:
 
     fresh: dict | None = None
     if not ident.openalex_author_id:
+        # An ORCID OpenAlex does not know (or a failed lookup) is remembered
+        # for an hour, so it does not spend the shared budget on every view.
+        if _missed(ident.value):
+            return None
         fresh = _fetch(ident.value)
         if not fresh or not fresh.get("id"):
+            _mark_miss(ident.value)
             return None
         ident.openalex_author_id = fresh["id"]
         db.session.commit()
@@ -115,10 +147,12 @@ def researcher_profile(user) -> dict | None:
 
     author_id = ident.openalex_author_id
     counts = fresh or _cache_get(author_id)
-    if counts is None:
+    if counts is None and not _missed(author_id):
         counts = _fetch(author_id)
         if counts:
             _cache_put(author_id, counts)
+        else:
+            _mark_miss(author_id)
     counts = counts or {}
     return {
         "orcid": ident.value,

@@ -275,31 +275,8 @@
     {% if not metrics %}
       <!-- Regular User Sidebar Panels -->
 
-      {% if researcher %}
-      <div class="card mb-3 shadow-sm border-0 bg-body" data-testid="researcher-card">
-        <div class="card-header py-2 bg-transparent border-bottom d-flex align-items-center gap-2">
-          <strong><i class="bi bi-patch-check me-2 text-success"></i>{{ _('Your researcher profile') }}</strong>
-        </div>
-        <div class="card-body py-2">
-          <div class="small text-muted mb-2">ORCID <span class="font-monospace">{{ researcher.orcid }}</span></div>
-          {% if researcher.works_count is not none %}
-          <div class="d-flex justify-content-between align-items-center small">
-            <span class="text-muted">{{ _('Papers') }}</span>
-            <span class="font-monospace">{{ researcher.works_count }}</span>
-          </div>
-          {% endif %}
-          {% if researcher.cited_by_count is not none %}
-          <div class="d-flex justify-content-between align-items-center small">
-            <span class="text-muted">{{ _('Citations') }}</span>
-            <span class="font-monospace">{{ researcher.cited_by_count }}</span>
-          </div>
-          {% endif %}
-          <a href="{{ url_for('scrape.live_author', author_id=researcher.openalex_id) }}"
-             class="btn btn-sm btn-outline-primary mt-2" data-testid="researcher-papers">
-            {{ _('My papers') }}
-          </a>
-        </div>
-      </div>
+      {% if has_researcher_card %}
+      <div hx-get="{{ url_for('dashboard.researcher_card') }}" hx-trigger="load" hx-swap="outerHTML"></div>
       {% endif %}
 
       {% include 'dashboard/_interests_manager.html' %}

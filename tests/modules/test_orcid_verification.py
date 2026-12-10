@@ -111,6 +111,21 @@ def test_verify_refused_when_verified_elsewhere(db, users):
     assert rows[0].is_verified is True
 
 
+def test_verified_claim_of_deleted_account_does_not_lock_out_owner(db, users):
+    """A deactivated account can never give the ORCID back; the real owner
+    must still be able to prove it."""
+    from datetime import UTC, datetime
+
+    a, b = users
+    verify_orcid(b, ORCID)
+    b.deleted_at = datetime.now(UTC)
+    db.session.commit()
+    res = verify_orcid(a, ORCID)
+    assert res.error is None
+    assert res.evicted_user_ids == [b.id]
+    assert [r.user_id for r in _orcid_rows(db)] == [a.id]
+
+
 def test_verify_twice_is_idempotent(db, users):
     a, _ = users
     first = verify_orcid(a, ORCID)
