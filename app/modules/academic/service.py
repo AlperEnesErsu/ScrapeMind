@@ -20,6 +20,11 @@ from app.modules.academic.models import IdentifierType, Keyword, UserIdentifier,
 EMAIL_VERIFY_SALT = "scrapemind-email-verify"
 EMAIL_VERIFY_MAX_AGE = 24 * 3600  # 24h
 
+ORCID_HELD_UNVERIFIED = (
+    "This ORCID is registered on another account but not verified. "
+    "Connect with ORCID to claim it."
+)
+
 
 def _serializer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt=EMAIL_VERIFY_SALT)
@@ -76,7 +81,14 @@ def add_identifier(
             return None, "Value does not match the expected format."
 
     # Already owned (by anyone) for this type → reject
-    if UserIdentifier.query.filter_by(identifier_type_id=t.id, value=value).first():
+    held = UserIdentifier.query.filter_by(identifier_type_id=t.id, value=value).first()
+    if held:
+        if type_code == "orcid" and not held.is_verified and held.user_id != user.id:
+            from app.modules.academic.orcid_oauth import orcid_configured
+
+            if orcid_configured():
+                # Proving the iD through ORCID removes the unverified claim.
+                return None, ORCID_HELD_UNVERIFIED
         return None, "This identifier is already registered."
 
     # Also catch the "value matches some other user's User.email" case for the email type
