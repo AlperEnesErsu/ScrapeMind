@@ -431,11 +431,11 @@ def works_by_author(
     existing rows, and `link_user_paper` reports them as not-new. Re-fetching
     one day is cheaper than tracking work ids.
     """
-    author_id = _author_id(author_id)
-    if not author_id:
+    normalized_id = _author_id(author_id)
+    if not normalized_id:
         return []
 
-    filters = [f"author.id:{author_id}"]
+    filters = [f"author.id:{normalized_id}"]
     if since is not None:
         filters.append(f"from_publication_date:{since.date().isoformat()}")
 
@@ -455,7 +455,7 @@ def works_by_author(
 
     items = resp.json().get("results") or []
     out = [p for p in (_to_payload(i) for i in items) if p is not None]
-    logger.info("openalex_author_works", author_id=author_id, hits=len(out))
+    logger.info("openalex_author_works", author_id=normalized_id, hits=len(out))
     return out[:max_results]
 
 

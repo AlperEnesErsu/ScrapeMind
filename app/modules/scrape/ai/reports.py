@@ -448,12 +448,12 @@ def synthesize_author_group_report(
     for m in parsed.get("members") or []:
         if not isinstance(m, dict):
             continue
-        name = ai_service._safe_str(m.get("name"))
-        if not name or (known_names and name not in known_names):
+        member_name = ai_service._safe_str(m.get("name"))
+        if not member_name or (known_names and member_name not in known_names):
             continue
         members.append(
             {
-                "name": name,
+                "name": member_name,
                 "focus": ai_service._safe_str(m.get("focus")) or "",
                 "recent_highlights": ai_service._safe_list(m.get("recent_highlights")) or [],
             }

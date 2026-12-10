@@ -91,8 +91,8 @@ def _parse_article(pubmed_article: ET.Element) -> PaperPayload | None:
             authors.append(f"{fore} {last}")
         elif last:
             authors.append(last)
-        elif a.findtext("CollectiveName"):
-            authors.append(a.findtext("CollectiveName"))
+        elif collective := a.findtext("CollectiveName"):
+            authors.append(collective)
 
     mesh = [
         m.findtext("DescriptorName")

@@ -1,4 +1,11 @@
-from app.extensions import db
+from typing import TYPE_CHECKING
+
+from sqlalchemy.orm import Mapped
+
+from app.extensions import db, relationship
+
+if TYPE_CHECKING:
+    from app.core.models.role import Role
 
 
 class MenuItem(db.Model):
@@ -21,6 +28,6 @@ class MenuItem(db.Model):
     children = db.relationship(
         "MenuItem", backref=db.backref("parent", remote_side=[id]), lazy="select"
     )
-    roles = db.relationship(
+    roles: Mapped[list["Role"]] = relationship(
         "Role", secondary="role_menus", back_populates="menu_items", lazy="select"
     )

@@ -224,8 +224,8 @@ def resolve_channel(raw: str) -> tuple[dict | None, str | None]:
             if lookup_url is None:
                 return None, _CHANNEL_ERROR
             channel_id, err = _resolve_channel_id_from_page(lookup_url)
-            if err:
-                return None, err
+            if err or channel_id is None:
+                return None, err or _CHANNEL_ERROR
 
         _payloads, status, _etag, _last_modified, feed_title = fetch_channel_videos(channel_id)
         if status != "ok":
@@ -283,7 +283,8 @@ def _entry_published_at(entry: Any) -> datetime | None:
     if not parsed:
         return None
     try:
-        return datetime(*parsed[:6], tzinfo=UTC)
+        year, month, day, hour, minute, second = parsed[:6]
+        return datetime(year, month, day, hour, minute, second, tzinfo=UTC)
     except (TypeError, ValueError):
         return None
 

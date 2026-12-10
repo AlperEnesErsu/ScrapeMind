@@ -307,6 +307,7 @@ def create_report(user, kind: str, params: dict) -> tuple[Report | None, str | N
     elif kind == "learning_map":
         title = _learning_map_title(params)
     else:
+        assert group is not None  # the author_group branch above returned otherwise
         title = _author_group_report_title(group.name, params["years"])
     report = Report(
         user_id=user.id,
@@ -636,7 +637,7 @@ def _shared_dimension(
             for value in extractor(p):
                 if value:
                     value_to_members[value].add(name)
-    shared = [
+    shared: list[dict[str, Any]] = [
         {"name": value, "member_count": len(names)}
         for value, names in value_to_members.items()
         if len(names) >= 2

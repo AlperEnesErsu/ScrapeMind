@@ -1,3 +1,5 @@
+from typing import Any
+
 from authlib.integrations.flask_client import OAuth
 from flask_babel import Babel
 from flask_limiter import Limiter
@@ -16,6 +18,18 @@ oauth = OAuth()
 babel = Babel()
 csrf = CSRFProtect()
 limiter = Limiter(key_func=get_remote_address)
+
+
+def relationship(*args: Any, **kwargs: Any) -> Any:
+    """`db.relationship`, typed so it can sit under a `Mapped[...]` annotation.
+
+    `db.relationship` is declared to return `RelationshipProperty`, which mypy
+    will not assign to `Mapped[X]`; `sqlalchemy.orm.relationship` would, but
+    it skips the extension's `Query` class on `lazy="dynamic"` backrefs, so
+    `user.paper_links.paginate()` would quietly stop existing. Annotating a
+    relationship is what lets mypy see that `link.paper` is a `Paper`.
+    """
+    return db.relationship(*args, **kwargs)
 
 
 @login_manager.user_loader

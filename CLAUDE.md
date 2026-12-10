@@ -195,7 +195,7 @@ Ayrıntı: `docs/PHASE8.md`. Değiştirmeden önce bilinmesi gerekenler:
 2. Canlı öncesi kalanlar: `docs/PRELAUNCH.md` — engeller ve yüksek seviye kapandı;
    **Y4**'te yalnızca prod'da CSP zorlamasına geçiş kaldı. Orta: O6 (Scimago CSV),
    O8 (Zotero'yu gerçek hesapla dene).
-3. Küçük borç: `mypy-baseline.txt` 75'te (14 Eylül'de 95'ten indi).
+3. Küçük borç: `mypy-baseline.txt` 30'da (10 Aralık'ta 75'ten indi; kalanın dökümü dosyanın kendisinde).
 
 > ✅ **Faz 7.1 (kayıtlı arama + uyarı)** PR #64, **Faz 7.2 (Zotero aktarımı)**
 > PR #65 ile main'de. 7.1 indiği hâlde **çalışmıyordu** — uyarılar beat'te koşuyor,

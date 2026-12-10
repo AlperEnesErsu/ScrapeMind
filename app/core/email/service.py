@@ -21,7 +21,9 @@ from app.extensions import mail
 logger = structlog.get_logger()
 
 
-def _send(subject: str, recipients: list[str], html_body: str, text_body: str) -> bool:
+def _send(
+    subject: str, recipients: list[str | tuple[str, str]], html_body: str, text_body: str
+) -> bool:
     if current_app.config.get("MAIL_SUPPRESS_SEND"):
         return False
     try:
