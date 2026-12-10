@@ -4818,6 +4818,20 @@ msgstr ""
 msgid "Your interests are set. Scan now, or wait for tonight's automatic scan."
 msgstr "İlgi alanların hazır. Şimdi tara ya da bu geceki otomatik taramayı bekle."
 
+msgid "Your ORCID was removed"
+msgstr "ORCID'iniz kaldırıldı"
+
+#, python-format
+msgid ""
+"%(orcid)s was verified by its owner on another account and removed from "
+"yours."
+msgstr ""
+"%(orcid)s, sahibi tarafından başka bir hesapta doğrulandı ve sizin "
+"hesabınızdan kaldırıldı."
+
+msgid "This ORCID is already verified on another account."
+msgstr "Bu ORCID başka bir hesapta zaten doğrulanmış."
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

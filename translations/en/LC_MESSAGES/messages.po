@@ -4779,6 +4779,20 @@ msgstr ""
 msgid "Your interests are set. Scan now, or wait for tonight's automatic scan."
 msgstr "Your interests are set. Scan now, or wait for tonight's automatic scan."
 
+msgid "Your ORCID was removed"
+msgstr "Your ORCID was removed"
+
+#, python-format
+msgid ""
+"%(orcid)s was verified by its owner on another account and removed from "
+"yours."
+msgstr ""
+"%(orcid)s was verified by its owner on another account and removed from "
+"yours."
+
+msgid "This ORCID is already verified on another account."
+msgstr "This ORCID is already verified on another account."
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

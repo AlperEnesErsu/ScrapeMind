@@ -7,6 +7,7 @@ Two areas:
 """
 
 import re
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from flask import current_app
@@ -92,6 +93,91 @@ def add_identifier(
     db.session.add(ident)
     db.session.commit()
     return ident, None
+
+
+# --------------------------------------------------------------------------
+# ORCID ownership (verified through ORCID OAuth)
+# --------------------------------------------------------------------------
+
+ORCID_VERIFIED_ELSEWHERE = "This ORCID is already verified on another account."
+
+
+@dataclass
+class OrcidVerifyResult:
+    identifier: UserIdentifier | None = None
+    error: str | None = None
+    evicted_user_ids: list[int] = field(default_factory=list)
+    already_verified: bool = False
+
+
+def verified_orcid(user: User) -> UserIdentifier | None:
+    """The user's ORCID only if they proved it. The single answer to "is
+    this researcher who they say they are": anything that ranks or compares
+    researchers must go through this, never through an unverified row."""
+    return (
+        UserIdentifier.query.filter_by(user_id=user.id, is_verified=True, deleted_at=None)
+        .join(IdentifierType)
+        .filter(IdentifierType.code == "orcid")
+        .order_by(UserIdentifier.verified_at.desc())
+        .first()
+    )
+
+
+def _notify_evicted(user_id: int, orcid: str) -> None:
+    from flask_babel import force_locale
+    from flask_babel import gettext as _
+
+    from app.core.i18n.utils import recipient_locale
+    from app.core.models.notification import add_notification
+
+    evicted = db.session.get(User, user_id)
+    with force_locale(recipient_locale(evicted)):
+        title = _("Your ORCID was removed")
+        message = _(
+            "%(orcid)s was verified by its owner on another account and removed from yours.",
+            orcid=orcid,
+        )
+    add_notification(user_id, title, message)
+
+
+def verify_orcid(user: User, orcid: str) -> OrcidVerifyResult:
+    """Record that `user` proved `orcid` (the iD came from ORCID's token
+    response, never from the browser).
+
+    A verified claim elsewhere wins and is left alone; an unverified claim
+    elsewhere is removed and its holder told. Audit entries are the caller's
+    job -- it knows the request and the method."""
+    orcid = (orcid or "").strip()
+    t = get_identifier_type("orcid")
+    if t.validation_regex and not re.match(t.validation_regex, orcid):
+        return OrcidVerifyResult(error="Value does not match the expected format.")
+
+    rows = UserIdentifier.query.filter_by(identifier_type_id=t.id, value=orcid).all()
+    mine = next((r for r in rows if r.user_id == user.id), None)
+    others = [r for r in rows if r.user_id != user.id]
+
+    if any(r.is_verified for r in others):
+        return OrcidVerifyResult(error=ORCID_VERIFIED_ELSEWHERE)
+    if mine is not None and mine.is_verified:
+        return OrcidVerifyResult(identifier=mine, already_verified=True)
+
+    evicted = [r.user_id for r in others]
+    for r in others:
+        db.session.delete(r)
+    if others:
+        db.session.flush()
+
+    now = datetime.now(UTC)
+    if mine is None:
+        mine = UserIdentifier(user_id=user.id, identifier_type_id=t.id, value=orcid)
+        db.session.add(mine)
+    mine.is_verified = True
+    mine.verified_at = now
+    db.session.commit()
+
+    for uid in evicted:
+        _notify_evicted(uid, orcid)
+    return OrcidVerifyResult(identifier=mine, evicted_user_ids=evicted)
 
 
 def make_email_verify_token(ident: UserIdentifier) -> str:
