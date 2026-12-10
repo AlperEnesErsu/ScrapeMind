@@ -10,9 +10,19 @@
   {% endif %}
 </div>
 
-<form method="get" class="card card-body mb-3">
+{# Folds behind "Filters" below md, with a count of what is set (same pattern
+   as library/search.html). #}
+{% set active_filters = [filters.user_id, filters.action, filters.entity_type, filters.date_from, filters.date_to] | select | list | length %}
+<button type="button" class="btn btn-sm btn-outline-secondary d-md-none mb-3 filter-toggle"
+        data-bs-toggle="collapse" data-bs-target="#audit-filters"
+        aria-expanded="false" aria-controls="audit-filters">
+  <i class="bi bi-sliders me-1" aria-hidden="true"></i>{{ _('Filters') }}
+  {% if active_filters %}<span class="badge rounded-pill text-bg-secondary ms-1">{{ active_filters }}</span>{% endif %}
+  <span class="text-muted ms-2">{{ logs.total }} {{ _('records') }}</span>
+</button>
+<form method="get" class="card card-body mb-3 collapse d-md-block" id="audit-filters">
   <div class="row g-2">
-    <div class="col-md-3">
+    <div class="col-sm-6 col-lg-3">
       <label class="form-label small" for="audit-user">{{ _('User') }}</label>
       <select name="user_id" id="audit-user" class="form-select form-select-sm">
         <option value="">{{ _('— Any —') }}</option>
@@ -21,14 +31,14 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-3">
+    <div class="col-sm-6 col-lg-3">
       <label class="form-label small" for="audit-action">{{ _('Action') }} <span class="text-muted">{{ _('(prefix)') }}</span></label>
       <input list="actions-dl" type="text" name="action" id="audit-action" value="{{ filters.action or '' }}" class="form-control form-control-sm">
       <datalist id="actions-dl">
         {% for a in actions %}<option value="{{ a }}">{% endfor %}
       </datalist>
     </div>
-    <div class="col-md-2">
+    <div class="col-sm-4 col-lg-2">
       <label class="form-label small" for="audit-entity">{{ _('Entity') }}</label>
       <select name="entity_type" id="audit-entity" class="form-select form-select-sm">
         <option value="">{{ _('— Any —') }}</option>
@@ -37,11 +47,11 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-2">
+    <div class="col-sm-4 col-lg-2">
       <label class="form-label small" for="audit-from">{{ _('From') }}</label>
       <input type="date" name="date_from" id="audit-from" value="{{ filters.date_from }}" class="form-control form-control-sm">
     </div>
-    <div class="col-md-2">
+    <div class="col-sm-4 col-lg-2">
       <label class="form-label small" for="audit-to">{{ _('To') }}</label>
       <input type="date" name="date_to" id="audit-to" value="{{ filters.date_to }}" class="form-control form-control-sm">
     </div>
@@ -59,7 +69,7 @@
       <thead class="table-light">
         <tr>
           <th>{{ _('Time') }}</th><th>{{ _('User') }}</th>
-          <th>{{ _('Action') }}</th><th>{{ _('Entity') }}</th><th>{{ _('IP') }}</th>
+          <th>{{ _('Action') }}</th><th>{{ _('Entity') }}</th><th class="d-none d-md-table-cell">{{ _('IP') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -69,7 +79,7 @@
           <td>{{ log.user_id or '—' }}</td>
           <td>{{ humanize_action(log.action) }} <code class="small text-muted">{{ log.action }}</code></td>
           <td>{{ log.entity_type }}{% if log.entity_id %}#{{ log.entity_id }}{% endif %}</td>
-          <td class="text-muted small">{{ log.ip_address or '—' }}</td>
+          <td class="text-muted small d-none d-md-table-cell">{{ log.ip_address or '—' }}</td>
         </tr>
         {% else %}
         <tr><td colspan="5" class="text-center text-muted">{{ _('No entries match.') }}</td></tr>

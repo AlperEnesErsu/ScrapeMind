@@ -46,6 +46,16 @@ PAGES = {
     # `_inline_live_results`) and a Turkish query, so the guessed-English
     # notice is drawn too.
     "live-search": "/papers/search?q=magnezyum+bisglisinat",
+    # Added with the mobile pass: none of these had ever been rendered for the
+    # audit, so their 280px reflow was never measured. The workspace page's
+    # default tab (identifiers) carried an unlabelled type select.
+    "workspace": "/settings/workspace",
+    "reports": "/papers/reports",
+    "prior-art": "/papers/patents",
+    "patents": "/patents/",
+    "patents-admin": "/patents/admin",
+    "rbac": "/admin/rbac/",
+    "menu": "/admin/menu/",
 }
 
 #: Pages rendered as if a model were configured. Everything else renders with

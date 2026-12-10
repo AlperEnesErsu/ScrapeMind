@@ -11,7 +11,16 @@ if (sidebar && collapseBtn) {
     sessionStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0');
   }
 
+  // On a tablet the sidebar is an icon rail by default (theme.css), so the
+  // same button opens it to full width instead. Not remembered: the rail is
+  // the resting state there, and a desktop collapse should not leak into it.
+  const tablet = window.matchMedia('(min-width: 768px) and (max-width: 991.98px)');
+
   collapseBtn.addEventListener('click', () => {
+    if (tablet.matches) {
+      sidebar.classList.toggle('expanded');
+      return;
+    }
     applySidebarState(!sidebar.classList.contains('collapsed'));
   });
 
@@ -471,9 +480,24 @@ function clearHeatmapDateFilter() {
 document.addEventListener('click', (e) => {
   const link = e.target.closest('#profile-tabs a');
   if (!link) return;
-  document.querySelectorAll('#profile-tabs a').forEach((a) => a.classList.remove('active'));
+  document.querySelectorAll('#profile-tabs a').forEach((a) => {
+    a.classList.remove('active');
+    a.removeAttribute('aria-current');
+  });
   link.classList.add('active');
+  link.setAttribute('aria-current', 'page');
 });
+
+// Below lg the tabs are a sideways strip; a deep link to the last tab would
+// otherwise open with the active one scrolled out of sight. `inline` only --
+// scrolling the page vertically on load would be its own surprise.
+(function () {
+  const active = document.querySelector('#profile-tabs a.active');
+  if (!active || !active.parentElement) return;
+  const strip = active.parentElement;
+  if (strip.scrollWidth <= strip.clientWidth) return;
+  strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+})();
 
 // Bootstrap tooltips for any [data-bs-toggle="tooltip"], on first render and in
 // swapped-in content. getOrCreateInstance keeps a second pass from stacking.

@@ -4875,6 +4875,9 @@ msgstr "Araştırmacı profilim"
 msgid "My papers"
 msgstr "Yayınlarım"
 
+msgid "Filters"
+msgstr "Filtreler"
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

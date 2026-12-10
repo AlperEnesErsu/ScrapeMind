@@ -71,7 +71,7 @@
   <label class="form-label">{{ _('Add identifier') }}</label>
   <div class="row g-2">
     <div class="col-md-3">
-      {{ form.type_code(class="form-select") }}
+      {{ form.type_code(class="form-select", **{"aria-label": _('Type')}) }}
     </div>
     <div class="col-md-7">
       {{ form.value(class="form-control", placeholder=_('value (email / ORCID / etc.)'), required=True) }}
