@@ -52,9 +52,7 @@ def patent_sources_available() -> bool:
     available = patent_sources()
     if not available:
         return False
-    return any(
-        admin_optin_key(name) is None or admin_opted_in(admin_optin_key(name)) for name in available
-    )
+    return any((key := admin_optin_key(name)) is None or admin_opted_in(key) for name in available)
 
 
 def scrape_patents_for_user(user: User, *, max_results: int = 25) -> dict:

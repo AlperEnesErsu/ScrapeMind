@@ -1,5 +1,12 @@
+from typing import TYPE_CHECKING
+
+from sqlalchemy.orm import Mapped
+
 from app.core.base_model import BaseModel
-from app.extensions import db
+from app.extensions import db, relationship
+
+if TYPE_CHECKING:
+    from app.core.models.permission import Permission
 
 role_permissions = db.Table(
     "role_permissions",
@@ -20,7 +27,7 @@ class Role(BaseModel):
     name = db.Column(db.String(64), unique=True, nullable=False)
     description = db.Column(db.String(255), nullable=True)
 
-    permissions = db.relationship(
+    permissions: Mapped[list["Permission"]] = relationship(
         "Permission", secondary=role_permissions, back_populates="roles", lazy="select"
     )
     menu_items = db.relationship(

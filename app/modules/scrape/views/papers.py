@@ -377,7 +377,7 @@ def add_citation_paper(user_paper_id: int):
         url=url,
         pdf_url=None,
         published_at=pub_date,
-        categories=[data.get("venue")] if data.get("venue") else [],
+        categories=[venue] if (venue := data.get("venue")) else [],
         kind="paper",
         doi=norm_doi,
     )

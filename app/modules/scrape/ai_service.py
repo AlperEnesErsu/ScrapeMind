@@ -528,6 +528,8 @@ def _call_llm(
         return _call_claude(
             system=system, user_msg=user_msg, max_tokens=max_tokens, expect_json=expect_json
         )
+    # `_resolve_llm` leaves base_url empty only for Anthropic, handled above.
+    assert base_url is not None
     return _call_openai_compatible(
         system=system,
         user_msg=user_msg,

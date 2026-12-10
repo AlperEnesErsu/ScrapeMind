@@ -6,10 +6,16 @@ A user_paper junction tracks which papers were surfaced for whom — that's how
 the "For you" dashboard card stays per-user.
 """
 
+from typing import TYPE_CHECKING
+
 from pgvector.sqlalchemy import Vector
+from sqlalchemy.orm import Mapped
 
 from app.core.base_model import BaseModel
-from app.extensions import db
+from app.extensions import db, relationship
+
+if TYPE_CHECKING:
+    from app.core.models.user import User
 
 
 class Paper(BaseModel):
@@ -114,7 +120,7 @@ class Paper(BaseModel):
     #: Left lazy on purpose. Most queries never touch it; the two feed paths
     #: that render a quartile badge over ~100 cards ask for it explicitly with
     #: `joinedload`, the same way they do for `video_summary`.
-    journal = db.relationship(
+    journal: Mapped["Journal | None"] = relationship(
         "Journal",
         primaryjoin="foreign(Paper.issn_l) == remote(Journal.issn_l)",
         viewonly=True,
@@ -141,9 +147,9 @@ class UserPaper(BaseModel):
     read_later = db.Column(db.Boolean, nullable=False, default=False, index=True)
     dismissed_at = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
 
-    paper = db.relationship("Paper", lazy="joined")
-    user = db.relationship("User", backref=db.backref("paper_links", lazy="dynamic"))
-    notes = db.relationship(
+    paper: Mapped["Paper"] = relationship("Paper", lazy="joined")
+    user: Mapped["User"] = relationship("User", backref=db.backref("paper_links", lazy="dynamic"))
+    notes: Mapped[list["PaperNote"]] = relationship(
         "PaperNote",
         backref="user_paper",
         cascade="all, delete-orphan",
@@ -388,7 +394,7 @@ class Collection(BaseModel):
     share_token = db.Column(db.String(64), nullable=True, unique=True, index=True)
     is_public = db.Column(db.Boolean, nullable=False, default=False)
 
-    papers = db.relationship(
+    papers: Mapped[list["UserPaper"]] = relationship(
         "UserPaper",
         secondary=collection_papers,
         lazy="select",
@@ -837,7 +843,7 @@ class Report(BaseModel):
     finished_at = db.Column(db.DateTime(timezone=True), nullable=True)
     error = db.Column(db.String(64), nullable=True)  # type(exc).__name__
 
-    user = db.relationship("User", backref=db.backref("reports", lazy="dynamic"))
+    user: Mapped["User"] = relationship("User", backref=db.backref("reports", lazy="dynamic"))
 
     __table_args__ = (db.Index("ix_reports_user_created", "user_id", "created_at"),)
 

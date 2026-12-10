@@ -1,13 +1,18 @@
 # Maximum mypy errors tolerated in app/. See scripts/mypy_ratchet.py.
 #
 # The count may fall freely and this number should follow it down. It may not
-# rise without a deliberate commit saying why. Roughly 54 of these sit in
-# app/modules/scrape, and a large share across the tree are SQLAlchemy
-# relationship attributes mypy cannot resolve on untyped models.
+# rise without a deliberate commit saying why.
 #
 # 95 -> 75 on 14 September 2026 (one shadowed name in create_app, three
 # annotations). 75 is the count CI reported, read from its log -- a local
 # run on a newer Python counts 3 more, see PRELAUNCH O7/O11.
 # 75 -> 69 on 10 December 2026 (annotating academic_bp, which the import
 # cycle with academic.routes left untyped at every route decorator).
-69
+#
+# 69 -> 24 on 10 December 2026: the relationships the code reads through are
+# annotated `Mapped[...]` (via `app.extensions.relationship`, which keeps
+# Flask-SQLAlchemy's query class on dynamic backrefs), plus Optional narrowing.
+# What is left, roughly: 11 `db.Model` bases (typing them surfaces ~100 errors
+# in the untyped models -- its own job), 10 `int(x.get(...))` calls that rely
+# on catching TypeError for None, 2 Celery task bases.
+24

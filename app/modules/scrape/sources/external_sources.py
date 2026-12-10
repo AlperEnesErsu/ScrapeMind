@@ -306,7 +306,8 @@ def _google_news_search(
             parsed_pub = entry.get("published_parsed") or entry.get("updated_parsed")
             if parsed_pub:
                 try:
-                    pub_date = datetime.datetime(*parsed_pub[:6], tzinfo=UTC)
+                    year, month, day, hour, minute, second = parsed_pub[:6]
+                    pub_date = datetime.datetime(year, month, day, hour, minute, second, tzinfo=UTC)
                 except (TypeError, ValueError):
                     pub_date = None
             out.append(

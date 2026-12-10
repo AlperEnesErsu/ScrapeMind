@@ -1,9 +1,16 @@
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from flask_login import UserMixin
+from sqlalchemy.orm import Mapped
 
 from app.core.base_model import BaseModel
-from app.extensions import db
+from app.extensions import db, relationship
+
+if TYPE_CHECKING:
+    from app.core.models.oauth_account import OAuthAccount
+    from app.core.models.role import Role
+    from app.core.models.settings import UserSettings
 
 user_roles = db.Table(
     "user_roles",
@@ -41,9 +48,15 @@ class User(UserMixin, BaseModel):
     # claim, so revocation costs no extra query on the hot path.
     token_version = db.Column(db.Integer, nullable=False, default=0, server_default=db.text("0"))
 
-    roles = db.relationship("Role", secondary=user_roles, lazy="select")
-    oauth_accounts = db.relationship("OAuthAccount", back_populates="user", lazy="select")
-    settings = db.relationship("UserSettings", back_populates="user", uselist=False, lazy="select")
+    # `Mapped[...]` only so mypy sees what an instance attribute holds; the
+    # mapping itself is unchanged (relationship() still names its target).
+    roles: Mapped[list["Role"]] = relationship("Role", secondary=user_roles, lazy="select")
+    oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(
+        "OAuthAccount", back_populates="user", lazy="select"
+    )
+    settings: Mapped["UserSettings | None"] = relationship(
+        "UserSettings", back_populates="user", uselist=False, lazy="select"
+    )
 
     def check_lock(self) -> None:
         if self.locked_until and self.locked_until <= datetime.now(UTC):
