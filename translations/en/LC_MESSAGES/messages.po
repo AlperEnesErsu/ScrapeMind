@@ -4779,6 +4779,63 @@ msgstr ""
 msgid "Your interests are set. Scan now, or wait for tonight's automatic scan."
 msgstr "Your interests are set. Scan now, or wait for tonight's automatic scan."
 
+msgid "Your ORCID was removed"
+msgstr "Your ORCID was removed"
+
+#, python-format
+msgid ""
+"%(orcid)s was verified by its owner on another account and removed from "
+"yours."
+msgstr ""
+"%(orcid)s was verified by its owner on another account and removed from "
+"yours."
+
+msgid "This ORCID is already verified on another account."
+msgstr "This ORCID is already verified on another account."
+
+msgid "ORCID connection could not be verified. Please try again."
+msgstr "ORCID connection could not be verified. Please try again."
+
+msgid "ORCID connection was cancelled."
+msgstr "ORCID connection was cancelled."
+
+msgid "ORCID could not be reached. Please try again later."
+msgstr "ORCID could not be reached. Please try again later."
+
+msgid "This ORCID is already verified on your account."
+msgstr "This ORCID is already verified on your account."
+
+msgid "ORCID verified."
+msgstr "ORCID verified."
+
+msgid "Connect with ORCID"
+msgstr "Connect with ORCID"
+
+msgid "Sign in at orcid.org to prove the iD is yours."
+msgstr "Sign in at orcid.org to prove the iD is yours."
+
+msgid ""
+"Email type sends a verification link. An ORCID added here stays "
+"unverified; connect with ORCID to verify it. Other types are stored as-"
+"is."
+msgstr ""
+"Email type sends a verification link. An ORCID added here stays "
+"unverified; connect with ORCID to verify it. Other types are stored as-"
+"is."
+
+msgid ""
+"This ORCID is registered on another account but not verified. Connect "
+"with ORCID to claim it."
+msgstr ""
+"This ORCID is registered on another account but not verified. Connect "
+"with ORCID to claim it."
+
+msgid "Your researcher profile"
+msgstr "Your researcher profile"
+
+msgid "My papers"
+msgstr "My papers"
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

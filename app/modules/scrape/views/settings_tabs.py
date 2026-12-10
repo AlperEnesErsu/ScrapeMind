@@ -200,7 +200,8 @@ def _authors_ctx():
         list_user_authors,
     )
 
-    own = [i.value for i in list_user_identifiers(current_user, type_code="orcid")]
+    # Only a verified ORCID is "yours": an unverified one may be anyone's.
+    own = [i.value for i in list_user_identifiers(current_user, type_code="orcid") if i.is_verified]
     authors = list_user_authors(current_user)
     followed_orcids = {a.orcid for a in authors if a.orcid}
 
