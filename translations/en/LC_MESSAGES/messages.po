@@ -4830,6 +4830,12 @@ msgstr ""
 "This ORCID is registered on another account but not verified. Connect "
 "with ORCID to claim it."
 
+msgid "Your researcher profile"
+msgstr "Your researcher profile"
+
+msgid "My papers"
+msgstr "My papers"
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

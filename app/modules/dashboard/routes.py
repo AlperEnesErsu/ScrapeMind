@@ -18,7 +18,7 @@ def index():
         return redirect(url_for("dashboard.admin_overview"))
 
     from app.modules.academic.service import list_user_identifiers, list_user_keywords
-    from app.modules.scrape.service import list_user_papers
+    from app.modules.scrape.service import list_user_papers, researcher_profile
 
     for_you = list_user_papers(current_user, limit=10)
     user_keywords = list_user_keywords(current_user)
@@ -40,6 +40,7 @@ def index():
         top_keywords=_trending_keywords(),
         identifiers=identifiers,
         verified_identifier_count=sum(1 for i in identifiers if i.is_verified),
+        researcher=researcher_profile(current_user),
         latest_digest=_latest_digest(),
         # Real scan history + the next scheduled run for this user. Replaces the
         # old max(UserPaper.created_at) proxy, which reported "last update" as the

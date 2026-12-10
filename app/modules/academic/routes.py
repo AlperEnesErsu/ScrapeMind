@@ -10,7 +10,16 @@ Modül → core import: OK.  Core → modül import: YASAK.
 import hmac
 import secrets
 
-from flask import abort, flash, redirect, render_template, request, session, url_for
+from flask import (
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_babel import _
 from flask_login import current_user, login_required
 
@@ -54,6 +63,8 @@ def _identifiers_ctx():
         "form": form,
         "identifiers": list_user_identifiers(current_user),
         "orcid_connect_enabled": orcid_configured(),
+        # The author page belongs to scrape; link to it only when installed.
+        "author_page_available": "scrape.live_author" in current_app.view_functions,
     }
 
 
@@ -237,6 +248,14 @@ def orcid_callback():
         entity_id=str(res.identifier.id),
         changes={"orcid": info["orcid"], "method": "orcid_oauth"},
     )
+    # Modules that build on a verified ORCID (scrape: OpenAlex profile) hook
+    # in here; core/academic never imports them. A hook failure must not undo
+    # or hide a verification that already succeeded.
+    for hook in current_app.extensions.get("orcid_verified_hooks", []):
+        try:
+            hook(res.identifier)
+        except Exception:  # noqa: BLE001
+            current_app.logger.exception("orcid_verified_hook_failed")
     flash(_("ORCID verified."), "success")
     return _identifiers_tab()
 

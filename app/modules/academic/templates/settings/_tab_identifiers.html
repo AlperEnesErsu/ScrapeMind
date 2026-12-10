@@ -34,6 +34,10 @@
       {% endif %}
     </span>
     <span class="d-flex gap-1">
+      {% if i.type.code == 'orcid' and i.is_verified and i.openalex_author_id and author_page_available %}
+        <a href="{{ url_for('scrape.live_author', author_id=i.openalex_author_id) }}"
+           class="btn btn-sm btn-outline-primary" data-testid="orcid-my-papers">{{ _('My papers') }}</a>
+      {% endif %}
       {% if i.type.code == 'email' and not i.is_verified %}
         <form hx-post="{{ url_for('academic.submit_identifier_resend', ident_id=i.id) }}"
               hx-target="#tab-content" hx-swap="innerHTML" class="d-inline">

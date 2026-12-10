@@ -4869,6 +4869,12 @@ msgstr ""
 "Bu ORCID başka bir hesapta kayıtlı ama doğrulanmamış. Sahiplenmek için "
 "ORCID ile bağlayın."
 
+msgid "Your researcher profile"
+msgstr "Araştırmacı profilim"
+
+msgid "My papers"
+msgstr "Yayınlarım"
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

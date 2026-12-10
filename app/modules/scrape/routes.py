@@ -44,6 +44,16 @@ def _inject_source_meta():
     }
 
 
+@scrape_bp.record_once
+def _register_orcid_hook(state):
+    """Resolve a freshly verified ORCID to its OpenAlex author. `academic`
+    owns the OAuth callback but may not import `scrape`, so it runs whatever
+    is listed under this extension key."""
+    from app.modules.scrape.service.researcher import on_orcid_verified
+
+    state.app.extensions.setdefault("orcid_verified_hooks", []).append(on_orcid_verified)
+
+
 # ----------------------------------------------------------------------------
 # Handlers live in app/modules/scrape/views/ and register on `scrape_bp` when
 # imported here; they read helpers through `routes.<name>` at call time, so
