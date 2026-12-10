@@ -1,5 +1,8 @@
 <nav class="navbar navbar-expand-lg sticky-top border-bottom" id="topbar">
-  <div class="container-fluid">
+  {# One row at every width: `flex-nowrap`, the brand name hidden below 360px
+     and the language picker moved into the user menu below md. Wrapping put
+     the icons on a second row and spent 84px of a phone screen on chrome. #}
+  <div class="container-fluid flex-nowrap">
     {# Mobile hamburger — only visible below md. Toggles #sidebar.mobile-open via app.js. #}
     <button type="button" class="btn btn-sm btn-outline-secondary d-md-none me-2" id="sidebar-toggle"
             aria-label="{{ _('Toggle sidebar') }}">
@@ -7,10 +10,10 @@
     </button>
 
     <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('dashboard.index') }}">
-      {% include 'core/_logo.html' %} ScrapeMind
+      {% include 'core/_logo.html' %} <span class="brand-name">ScrapeMind</span>
     </a>
 
-    <div class="d-flex align-items-center gap-3 ms-auto">
+    <div class="d-flex align-items-center gap-2 gap-md-3 ms-auto">
       {# Global search — HTMX live #}
       {# Typing shows the local matches; Enter opens the full search page when
          a module provides one (`search_page_url`, set by a context processor —
@@ -66,7 +69,7 @@
       {# Language picker — preserves the current ?view=, ?tab=, ?mode= so a
          locale swap on /library/?view=notes lands you back where you were. #}
       {% set _qs = request.args.to_dict(flat=True) %}
-      <div class="dropdown">
+      <div class="dropdown d-none d-md-block">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
                 aria-label="{{ _('Change language') }}">
           {{ current_locale | upper }}
@@ -82,12 +85,18 @@
       {# User dropdown #}
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-1" data-bs-toggle="dropdown">
-          <i class="bi bi-person-circle"></i>
-          {{ current_user.full_name or current_user.username }}
+          <i class="bi bi-person-circle" aria-hidden="true"></i>
+          <span class="topbar-user-name">{{ current_user.full_name or current_user.username }}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
           <li><a class="dropdown-item" href="{{ url_for('settings.profile') }}"><i class="bi bi-person me-2"></i>{{ _('Profile') }}</a></li>
           <li><a class="dropdown-item" href="{{ url_for('settings.system') }}"><i class="bi bi-gear me-2"></i>{{ _('Settings') }}</a></li>
+          {# Below md the topbar has no language picker; it lives here. #}
+          <li class="d-md-none"><hr class="dropdown-divider"></li>
+          {% for lang in ['tr', 'en'] %}
+            <li class="d-md-none"><a class="dropdown-item" href="{{ url_for('settings.set_locale', lang=lang) }}"
+                   {% if lang == current_locale %}aria-current="true"{% endif %}><i class="bi bi-translate me-2" aria-hidden="true"></i>{{ lang | upper }}</a></li>
+          {% endfor %}
           <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right me-2"></i>{{ _('Sign Out') }}</a></li>
         </ul>

@@ -4818,6 +4818,9 @@ msgstr ""
 msgid "Your interests are set. Scan now, or wait for tonight's automatic scan."
 msgstr "İlgi alanların hazır. Şimdi tara ya da bu geceki otomatik taramayı bekle."
 
+msgid "Filters"
+msgstr "Filtreler"
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

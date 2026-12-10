@@ -372,16 +372,76 @@ button.heatmap-day:focus-visible {
   transition: width 0.2s ease;
 }
 
-#sidebar.collapsed {
-  width: 56px !important;
+/* Two ways to reach the icon rail: the desktop collapse button (.collapsed,
+   remembered) and a tablet width, where the rail is the resting state and the
+   same button adds .expanded instead (app.js). Phones use the off-canvas
+   drawer further down, so neither applies below md. */
+@media (min-width: 768px) {
+  #sidebar.collapsed:not(.expanded) {
+    width: 56px !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #sidebar:not(.expanded) {
+    width: 64px !important;
+  }
 }
 
-#sidebar.collapsed .sidebar-label {
-  display: none;
+@media (min-width: 768px) {
+  #sidebar.collapsed:not(.expanded) .sidebar-label {
+    display: none;
+  }
+  #sidebar.collapsed:not(.expanded) .sidebar-icon-only {
+    display: inline !important;
+  }
+  /* The label is a link's only name: hidden with display:none, every rail
+     link read as an unnamed "link". Clipped instead, it is still announced. */
+  #sidebar.collapsed:not(.expanded) .nav-link .sidebar-label {
+    display: inline;
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+  #sidebar.collapsed:not(.expanded) .nav-link {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  #sidebar.collapsed:not(.expanded) .collapse > .nav {
+    margin-left: 0 !important;
+  }
 }
-
-#sidebar.collapsed .sidebar-icon-only {
-  display: inline !important;
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #sidebar:not(.expanded) .sidebar-label {
+    display: none;
+  }
+  #sidebar:not(.expanded) .sidebar-icon-only {
+    display: inline !important;
+  }
+  #sidebar:not(.expanded) .nav-link .sidebar-label {
+    display: inline;
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+  #sidebar:not(.expanded) .nav-link {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  #sidebar:not(.expanded) .collapse > .nav {
+    margin-left: 0 !important;
+  }
 }
 
 #sidebar .nav-link {
@@ -1927,3 +1987,118 @@ code {
 .live-search__input { flex: 1 1 16rem; min-width: 0; }
 .live-reading__input { flex: 1 1 14rem; min-width: 0; }
 .live-reading { overflow-wrap: anywhere; }
+
+/* ============================================================
+ * Phone and tablet (docs/DESIGN.md, "Telefon ve tablet")
+ * ============================================================ */
+
+/* Topbar: one row at every width. The brand name gives way first (below
+   360px), then the user's name (below sm) -- both stay readable to a screen
+   reader, only the pixels go. */
+@media (max-width: 575.98px) {
+  #topbar .navbar-brand { margin-right: 0.5rem; }
+  #topbar .topbar-user-name {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+}
+@media (max-width: 359.98px) {
+  #topbar .brand-name {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+}
+
+/* Settings tabs (settings/profile.html). The active row was Bootstrap's own
+   #0d6efd -- the one blue left in the product -- on both settings pages. */
+#profile-tabs .list-group-item.active {
+  z-index: 2;
+  color: var(--nav-link-active-color);
+  background-color: var(--nav-link-active-bg);
+  border-color: var(--nav-link-active-bg);
+}
+@media (max-width: 991.98px) {
+  #profile-tabs {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 0.375rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    border-radius: 0;
+    scrollbar-width: thin;
+  }
+  #profile-tabs > .list-group-item {
+    flex: none;
+    width: auto;
+    white-space: nowrap;
+    margin: 0 !important;
+    padding: 0.375rem 0.875rem;
+    border-width: 1px !important;
+    border-radius: 999px !important;
+  }
+}
+
+/* Tables below lg scroll inside their .table-responsive instead of squeezing
+   every column: squeezed, the audit log broke `scrape.manual_run` one letter
+   per line. The first column stays put so a row keeps its name while the rest
+   slides, and a shadow on the right edge says there is more (it is covered by
+   a `local` background once the scroll reaches the end). A cell that should
+   wrap opts back in with `.text-wrap`. */
+/* Positioned so it is the containing block of what it scrolls: the
+   visually-hidden labels in a row's inline form are `position: absolute`, and
+   without this they escaped the clip and widened the page by 98px at 280px. */
+.table-responsive {
+  position: relative;
+}
+@media (max-width: 991.98px) {
+  .table-responsive {
+    background:
+      linear-gradient(to left, var(--bs-card-bg, var(--bs-body-bg)) 30%, transparent) right center / 2.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.16), transparent) right center / 0.875rem 100% no-repeat scroll;
+  }
+  .table-responsive > .table {
+    --bs-table-bg: transparent;
+  }
+  .table-responsive > .table > :not(caption) > * > * {
+    white-space: nowrap;
+  }
+  .table-responsive > .table code {
+    word-break: normal;
+  }
+  .table-responsive > .table > :not(caption) > tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .table-responsive > .table > tbody > tr > :first-child:not([colspan]) {
+    background-color: var(--bs-card-bg, var(--bs-body-bg));
+    box-shadow:
+      inset -1px 0 0 var(--bs-border-color),
+      inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg, transparent)));
+  }
+}
+
+/* A folded filter form (audit/list.html, library/search.html): its checkbox
+   row takes a line of its own once unfolded on a phone. */
+@media (max-width: 767.98px) {
+  .filter-fold-row { flex-basis: 100%; }
+}
+
+/* j/k/f/n do nothing on a touch screen. */
+@media (hover: none) and (pointer: coarse) {
+  .shortcuts-hint { display: none; }
+}

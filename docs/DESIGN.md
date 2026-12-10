@@ -95,6 +95,35 @@ parlaklık artar. Tint parlaklığının monoton artması, sıranın gri tonda v
 körlüğünde hayatta kalmasını sağlayan şey.
 `test_quartile_ramp_stays_ordinal` bunu ölçer.
 
+## Telefon ve tablet
+
+Üç cihaz sınıfı, üç karar (Aralık 2026). Kurallar `theme.css`'in sonundaki
+"Phone and tablet" bölümünde.
+
+- **Gezinme.** Telefonda (<768px) üst bar **tek satır**: hamburger · işaret ·
+  arama · bildirim · kullanıcı. Dil seçici md altında kullanıcı menüsüne taşınır;
+  360px altında marka adı, 576px altında kullanıcı adı yalnızca görsel olarak
+  gizlenir (ekran okuyucu ikisini de okur). Tablette (768–991px) sol menü
+  **ikon şerididir** (64px); `«` düğmesi onu tam genişliğe açar (`.expanded`,
+  hatırlanmaz). Masaüstündeki kalıcı daraltma (`.collapsed`) md altında
+  uygulanmaz. Şeritte etiketler `display:none` değil kırpılarak gizlenir —
+  bağlantının tek adı onlar.
+- **Tablolar.** lg altında `.table-responsive` içindeki tablo hücreleri
+  kırılmaz, tablo kendi kabında yana kayar; ilk sütun sabit kalır, sağ kenardaki
+  gölge devamı olduğunu söyler. Önemsiz sütunlar (`Kullanıcı ID`, `IP`) dar
+  ekranda `d-none d-*-table-cell` ile düşer. Kırılması gereken hücre
+  `.text-wrap` ile geri döner. `.table-responsive` **konumlandırılmış** olmalı:
+  satır içi formların `visually-hidden` etiketleri `position:absolute` ve
+  kaydırma kabını kırpmadan aşıp sayfayı 280px'te 98px genişletiyordu.
+- **Formlar.** Uzun filtre formları md altında "Filtreler" düğmesinin arkasına
+  katlanır ve düğme **kaç filtrenin dolu olduğunu** gösterir — katlanmış filtre
+  gizli filtre olmasın. Birincil alan (kütüphane aramasında metin) katlanmaz.
+  Ayar sekmeleri lg altında yana kayan tek satırlık hap şerididir; aktif sekme
+  yüklemede görünür konuma kaydırılır.
+
+Dokunmatik ekranda (`hover: none` + `pointer: coarse`) klavye kısayolu ipucu
+gösterilmez.
+
 ## Denetimler
 
 ### Otomatik (her koşuda)
@@ -108,10 +137,11 @@ düşüyorlar.
 
 ### Tarayıcı denetimi (CI'da, ayrı iş olarak)
 
-`ui-audit` işi yirmi bir sayfayı basıp axe-core (WCAG 2.2 A/AA) ve 280/320/414px
-reflow kontrolünden geçirir: panel, keşfet, kütüphane, kütüphane araması, görevler,
-kullanıcılar, denetim kaydı, profil, üç çalışma alanı sekmesi, öğrenme haritası
-raporu ve makale detayı — detayın **beş modunun her biri** (özgün, Türkçe, AI
+`ui-audit` işi yirmi sekiz sayfayı basıp axe-core (WCAG 2.2 A/AA) ve 280/320/414px
+reflow kontrolünden geçirir: panel, keşfet, kütüphane, kütüphane araması, canlı
+arama, görevler, kullanıcılar, roller, menü öğeleri, denetim kaydı, profil, üç
+çalışma alanı sekmesi, raporlar, öğrenme haritası raporu, patent araştırması,
+Patent Takibi ve yükleme paneli, ve makale detayı — detayın **beş modunun her biri** (özgün, Türkçe, AI
 analizi, makaleye sor, atıf grafiği) dolu hâliyle, ayrıca henüz üretilmemiş
 (AI analizi, makaleye sor) ve model yapılandırılmamış (AI analizi, makaleye sor)
 durumlarıyla. Yerelde de aynısını koşabilirsin:

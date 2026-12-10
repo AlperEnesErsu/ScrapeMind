@@ -4779,6 +4779,9 @@ msgstr ""
 msgid "Your interests are set. Scan now, or wait for tonight's automatic scan."
 msgstr "Your interests are set. Scan now, or wait for tonight's automatic scan."
 
+msgid "Filters"
+msgstr "Filters"
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

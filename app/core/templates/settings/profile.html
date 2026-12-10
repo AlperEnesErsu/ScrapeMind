@@ -5,12 +5,16 @@
 {% block content %}
 <h4 class="mb-3"><i class="bi {{ page_icon }} me-2"></i>{{ _(page_title) }}</h4>
 
+{# Below lg the tab list is a single sideways-scrolling strip (theme.css,
+   #profile-tabs): stacked, its eight rows filled a phone screen before the
+   form, and on a tablet the 25% column broke "Giriş E-postası" in two. #}
 <div class="row g-3">
-  <div class="col-md-3">
-    <div class="list-group" id="profile-tabs">
+  <div class="col-lg-3">
+    <nav class="list-group" id="profile-tabs" aria-label="{{ _(page_title) }}">
       {% for code, icon, label in profile_tabs %}
       <a href="{{ url_for(page_endpoint, tab=code) }}"
          class="list-group-item list-group-item-action {% if code == active_tab %}active{% endif %}"
+         {% if code == active_tab %}aria-current="page"{% endif %}
          hx-get="{{ url_for('settings.profile_tab', tab=code) }}"
          hx-target="#tab-content"
          hx-swap="innerHTML"
@@ -19,10 +23,10 @@
         <i class="bi {{ icon }} me-2"></i>{{ _(label) }}
       </a>
       {% endfor %}
-    </div>
+    </nav>
   </div>
 
-  <div class="col-md-9">
+  <div class="col-lg-9">
     <div class="card">
       <div class="card-body" id="tab-content">
         {% include 'settings/_tab_' + active_tab + '.html' %}
