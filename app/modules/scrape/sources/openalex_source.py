@@ -460,6 +460,109 @@ def works_by_author(
 
 
 # ----------------------------------------------------------------------------
+# Citation alerts -- a researcher's works with their counts, and who cites them
+# ----------------------------------------------------------------------------
+
+#: Page cap for both citation-alert listings: 10 pages of 200 is 2,000 works
+#: (or 2,000 citing works). Spec: 2026-12-19-citation-alerts-design.
+_CITATION_MAX_PAGES = 10
+
+
+def _work_id(raw: str | None) -> str | None:
+    """ "https://openalex.org/W2741809807" -> "W2741809807"; anything that is
+    not a work id -> None."""
+    if not raw:
+        return None
+    tail = str(raw).rsplit("/", 1)[-1].strip()
+    return tail if tail[:1].upper() == "W" and len(tail) > 1 else None
+
+
+def _paged_works(params: dict[str, str | int]) -> list[dict]:
+    """Every result for `params`, page by page, up to `_CITATION_MAX_PAGES`.
+
+    All or nothing: a throttle or a failed page raises instead of returning
+    what arrived so far. The citation alert diffs these lists against what it
+    already knows, and a partial list would make the missing ids look new.
+    """
+    base = dict(params)
+    base["per-page"] = _MAX_PER_PAGE
+    mailto = _mailto()
+    if mailto:
+        base["mailto"] = mailto
+
+    items: list[dict] = []
+    for page in range(1, _CITATION_MAX_PAGES + 1):
+        if not openalex_slot():
+            raise SourceThrottledError("openalex rate limit")
+        resp = _session.get(
+            _API_URL, params={**base, "page": page}, headers=_headers(), timeout=_TIMEOUT
+        )
+        resp.raise_for_status()
+        batch = resp.json().get("results") or []
+        items.extend(batch)
+        if len(batch) < _MAX_PER_PAGE:
+            break
+    return items
+
+
+def author_work_counts(author_id: str) -> list[dict]:
+    """`[{"id": "W…", "title", "cited_by_count"}]` for every work of one
+    OpenAlex author (up to the page cap). A missing count reads as 0."""
+    normalized_id = _author_id(author_id)
+    if not normalized_id or not normalized_id.upper().startswith("A"):
+        return []
+    raw = _paged_works(
+        {"filter": f"author.id:{normalized_id}", "select": "id,title,cited_by_count"}
+    )
+    out = []
+    for item in raw:
+        wid = _work_id(item.get("id"))
+        if not wid:
+            continue
+        out.append(
+            {
+                "id": wid,
+                "title": (item.get("title") or "").strip(),
+                "cited_by_count": int(item.get("cited_by_count") or 0),
+            }
+        )
+    return out
+
+
+def citing_works(work_id: str) -> list[dict]:
+    """`[{"id", "title", "year", "first_author", "author_ids"}]` for the works
+    citing `work_id`, newest publication first (up to the page cap)."""
+    wid = _work_id(work_id)
+    if not wid:
+        return []
+    raw = _paged_works(
+        {
+            "filter": f"cites:{wid}",
+            "select": "id,title,publication_year,authorships",
+            "sort": "publication_date:desc",
+        }
+    )
+    out = []
+    for item in raw:
+        cid = _work_id(item.get("id"))
+        if not cid:
+            continue
+        authors = [a.get("author") or {} for a in (item.get("authorships") or [])]
+        author_ids = [aid for aid in (_author_id(a.get("id")) for a in authors) if aid]
+        first = (authors[0].get("display_name") or "").strip() if authors else ""
+        out.append(
+            {
+                "id": cid,
+                "title": (item.get("title") or "").strip(),
+                "year": item.get("publication_year"),
+                "first_author": first or None,
+                "author_ids": author_ids,
+            }
+        )
+    return out
+
+
+# ----------------------------------------------------------------------------
 # Reports (Faz 6) — multi-page aggregation, group-by statistics, author search
 # ----------------------------------------------------------------------------
 
