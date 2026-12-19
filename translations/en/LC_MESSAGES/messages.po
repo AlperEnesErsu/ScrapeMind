@@ -4839,6 +4839,13 @@ msgstr "My papers"
 msgid "Filters"
 msgstr "Filters"
 
+msgid "New citations to your papers"
+msgstr "New citations to your papers"
+
+#, python-format
+msgid "and %(count)d more"
+msgstr "and %(count)d more"
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

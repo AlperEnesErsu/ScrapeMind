@@ -945,9 +945,7 @@ class ResearcherWorkCitation(BaseModel):
     cited_by_count = db.Column(db.Integer, nullable=False, default=0)
     seeded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
 
-    __table_args__ = (
-        db.UniqueConstraint("user_id", "openalex_work_id", name="uq_rwc_user_work"),
-    )
+    __table_args__ = (db.UniqueConstraint("user_id", "openalex_work_id", name="uq_rwc_user_work"),)
 
 
 class KnownCitation(BaseModel):
@@ -966,7 +964,5 @@ class KnownCitation(BaseModel):
     citing_work_id = db.Column(db.String(32), nullable=False)
 
     __table_args__ = (
-        db.UniqueConstraint(
-            "user_id", "cited_work_id", "citing_work_id", name="uq_known_citation"
-        ),
+        db.UniqueConstraint("user_id", "cited_work_id", "citing_work_id", name="uq_known_citation"),
     )

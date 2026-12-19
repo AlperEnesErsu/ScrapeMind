@@ -4878,6 +4878,13 @@ msgstr "Yayınlarım"
 msgid "Filters"
 msgstr "Filtreler"
 
+msgid "New citations to your papers"
+msgstr "Makalelerine yeni atıflar"
+
+#, python-format
+msgid "and %(count)d more"
+msgstr "ve %(count)d tane daha"
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

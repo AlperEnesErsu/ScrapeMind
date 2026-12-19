@@ -11,7 +11,10 @@ from app.core.models.user import User
 from app.modules.scrape.models import KnownCitation, ResearcherWorkCitation
 
 MIGRATION = (
-    Path(__file__).resolve().parents[2] / "migrations" / "versions" / "c3e5a7b9d1f2_citation_alerts.py"
+    Path(__file__).resolve().parents[2]
+    / "migrations"
+    / "versions"
+    / "c3e5a7b9d1f2_citation_alerts.py"
 )
 
 

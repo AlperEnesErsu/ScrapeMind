@@ -77,7 +77,15 @@ def test_counts_stop_at_ten_pages(monkeypatch):
 def test_counts_treat_missing_count_as_zero(monkeypatch):
     _install(
         monkeypatch,
-        [_Resp({"results": [{"id": "https://openalex.org/W5", "title": "T", "cited_by_count": None}]})],
+        [
+            _Resp(
+                {
+                    "results": [
+                        {"id": "https://openalex.org/W5", "title": "T", "cited_by_count": None}
+                    ]
+                }
+            )
+        ],
     )
     assert oa.author_work_counts("A1") == [{"id": "W5", "title": "T", "cited_by_count": 0}]
 
