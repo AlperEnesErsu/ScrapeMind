@@ -64,6 +64,7 @@ from app.modules.scrape.service.channels import (  # noqa: F401
     remove_user_channel,
     toggle_user_channel,
 )
+from app.modules.scrape.service.citation_alerts import check_citations  # noqa: F401
 from app.modules.scrape.service.exports import (  # noqa: F401
     papers_to_bibtex,
     papers_to_csv,

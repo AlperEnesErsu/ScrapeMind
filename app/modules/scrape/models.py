@@ -911,3 +911,58 @@ class AuthorGroupMember(BaseModel):
     user_author = db.relationship("UserAuthor")
 
     __table_args__ = (db.UniqueConstraint("group_id", "user_author_id", name="uq_group_member"),)
+
+
+class ResearcherWorkCitation(BaseModel):
+    """One of a verified researcher's own works, with the citation count the
+    weekly citation alert last processed (spec:
+    `docs/superpowers/specs/2026-12-19-citation-alerts-design.md`).
+
+    `identity_key` names the verified identity these rows were built for
+    (`"{identifier_id}:{verified_at}:{openalex_author_id}"`). When it no
+    longer matches the user's current one -- another author, or the same
+    author verified again after losing it -- every row of the user's is
+    dropped and a silent baseline is taken, so citations from the gap are
+    never announced as news.
+
+    `seeded` says whether the work's citing-works list is already in
+    `known_citations`. Until it is, a rising count is not news: the list is
+    loaded silently first.
+    """
+
+    __tablename__ = "researcher_work_citations"
+
+    user_id = db.Column(
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    identity_key = db.Column(db.String(120), nullable=False)
+    # "W2741809807" -- OpenAlex work id, without the URL prefix.
+    openalex_work_id = db.Column(db.String(32), nullable=False)
+    title = db.Column(db.String(512), nullable=False, default="")
+    cited_by_count = db.Column(db.Integer, nullable=False, default=0)
+    seeded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+
+    __table_args__ = (db.UniqueConstraint("user_id", "openalex_work_id", name="uq_rwc_user_work"),)
+
+
+class KnownCitation(BaseModel):
+    """A work known to cite one of the user's works -- announced, or recorded
+    silently at baseline. The unique pair is the guard against announcing
+    the same citation twice when two runs overlap."""
+
+    __tablename__ = "known_citations"
+
+    user_id = db.Column(
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    cited_work_id = db.Column(db.String(32), nullable=False)
+    citing_work_id = db.Column(db.String(32), nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "cited_work_id", "citing_work_id", name="uq_known_citation"),
+    )

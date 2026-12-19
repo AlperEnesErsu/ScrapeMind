@@ -88,6 +88,14 @@ BEAT_SCHEDULE = {
         "task": "authors.ingest_for_all_users",
         "schedule": crontab(hour=3, minute=25),
     },
+    # Weekly citation alert — Monday, after author following (03:25) so the
+    # two don't contend for the OpenAlex budget, before feed linking (03:45).
+    # Monday so the news lands at the start of a working week, as with
+    # `alerts-weekly`.
+    "citations-weekly": {
+        "task": "citations.check_for_all_users",
+        "schedule": crontab(hour=3, minute=35, day_of_week=1),
+    },
     # Per-user feed relevance scoring + linking — after the nightly scrape so
     # both flows don't contend, before the digest so linked news is included
     # in it.

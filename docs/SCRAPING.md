@@ -739,3 +739,27 @@ Tasarım: `docs/superpowers/specs/2026-12-10-orcid-verification-design.md`.
   tutar. OpenAlex hatası doğrulamayı geri almaz; sonraki görüntüleme yeniden dener.
   `academic` `scrape`'i import edemediği için callback,
   `app.extensions["orcid_verified_hooks"]` listesindeki kancaları çağırır.
+
+### Atıf bildirimi
+
+Tasarım: `docs/superpowers/specs/2026-12-19-citation-alerts-design.md`.
+
+- **Ne:** doğrulanmış ORCID'i olan araştırmacıya, makalelerine o hafta atıf yapan
+  yeni makaleler tek bir uygulama içi bildirimle gider. Beat pazartesi 03:35,
+  `citations.check_for_all_users`, kuyruk `scrape`. Servis
+  `scrape.service.citation_alerts.check_citations`.
+- **Kesinlik `known_citations`'tan gelir, tarihten değil.** Artan
+  `cited_by_count` yalnızca tetikleyicidir; o makaleyi atıf yapanların tam
+  listesi (`openalex_source.citing_works`) çekilir ve bilinenlerle
+  karşılaştırılır. Geç dizinlenen, eski tarihli atıf da yakalanır; başlangıçta
+  var olan atıf hiçbir zaman "yeni" sayılmaz.
+- **Sessiz durumlar:** ilk koşu, yeni yayımlanan makale, listesi henüz
+  yüklenmemiş makale (`seeded=False`), düşen sayı, kimlik değişimi
+  (`identity_key`: kimlik satırı, `verified_at`, OpenAlex yazarı). Öz atıflar
+  bildirilmez ama bilinen olarak kaydedilir.
+- **Önce teslim, sonra işaret** (PR #71 dersi). Liste çekme ya da sayfalardan
+  biri düşerse o makaleye dokunulmaz; sayı ilerlemez, gelecek hafta yeniden
+  görülür.
+- **Tavanlar:** koşu başına 30 makale (önce haber, sonra sessiz tohumlama), liste
+  başına 10 sayfa × 200. 2.000'den fazla atıfı olan bir makalede en yeni
+  2.000'in ötesi görülmez — bilinen kısıt.
