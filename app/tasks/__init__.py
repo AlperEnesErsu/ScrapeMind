@@ -61,6 +61,9 @@ TASK_ROUTES = {
     # scan, so they belong in the same pool rather than racing it for tokens.
     "authors.ingest_for_user": {"queue": "scrape"},
     "authors.ingest_for_all_users": {"queue": "scrape"},
+    # Weekly citation alert: same OpenAlex budget, same pool.
+    "citations.check_for_user": {"queue": "scrape"},
+    "citations.check_for_all_users": {"queue": "scrape"},
     # Nightly retention sweeps: local DB deletes only — no external network
     # call, no shared quota, no paid model call — so neither `scrape` nor
     # `llm`'s throttling rationale applies. `io` is the general-purpose wide
@@ -235,6 +238,7 @@ from app.tasks import (  # noqa: E402, F401
     alert_tasks,
     author_tasks,
     channel_tasks,
+    citation_tasks,
     core_tasks,
     digest_tasks,
     embedding_tasks,

@@ -279,6 +279,9 @@ Gerekçeler: `docs/HANDOVER.md §5` · Faz 5 detayı: `docs/PHASE5.md`
 - **Araştırmacıyı sıralayan/kıyaslayan her kod yalnızca `academic.service.verified_orcid(user)`
   kullanır** — doğrulanmamış ORCID herkese ait olabilir. ORCID doğrulama akışı ve
   yapılandırması: `docs/SCRAPING.md §15`.
+- **Atıf bildiriminin kesinliği `known_citations` tablosundan gelir** — yayın tarihine göre
+  "en yeni N" yaklaşımı eski tarihli geç atıfı kaybettirir, başlangıçtakini "yeni" sayar.
+  Ayrıntı ve 2.000 atıf tavanı: `docs/SCRAPING.md §15`.
 
 - **`scrape.service` bir paket; testte monkeypatch edilen isim, onu *kullanan* alt modülde
   yamalanmalı.** `app.modules.scrape.service.X` gevşek bir yeniden dışa aktarımdır:
