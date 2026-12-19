@@ -91,8 +91,8 @@ def test_migration_follows_current_head():
   - İkisi de HTTP/ağ hatasını ve `SourceThrottledError`'ı **dışarı atar**, yutmaz. Herhangi bir sayfa düşerse fonksiyon exception atar, kısmi liste dönmez.
   - Geçersiz kimlik (`A`/`W` ile başlamayan) → `[]`, istek yok.
 - Parametreler:
-  - Sayılar: `filter=author.id:{A}`, `select=id,title,cited_by_count`, `per-page=200`, `page=1..`.
-  - Atıflar: `filter=cites:{W}`, `select=id,title,publication_year,authorships`, `sort=publication_date:desc`, `per-page=200`, `page=1..`.
+  - Sayılar: `filter=author.id:{A}`, `select=id,title,cited_by_count`, `per-page=200`, `cursor=*` (final review: page= replaced by cursor).
+  - Atıflar: `filter=cites:{W}`, `select=id,title,publication_year,authorships`, `sort=publication_date:desc`, `per-page=200`, `cursor=*` (final review: page= replaced by cursor).
   - Ortak: sayfa < 200 öğe dönünce ya da 10. sayfada dur. `mailto` varsa eklenir.
 
 - [ ] **Step 1: Write the failing tests** (fake `_session.get` kalıbı `test_author_tracking.py`'deki `_Resp` ile; `openalex_slot` autouse True):

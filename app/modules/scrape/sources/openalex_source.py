@@ -478,7 +478,13 @@ def _work_id(raw: str | None) -> str | None:
 
 
 def _paged_works(params: dict[str, str | int]) -> list[dict]:
-    """Every result for `params`, page by page, up to `_CITATION_MAX_PAGES`.
+    """Every result for `params`, walked with OpenAlex's cursor, up to
+    `_CITATION_MAX_PAGES` pages. Repeated ids are dropped.
+
+    Cursor, not `page=`: these lists sort by publication date, which ties a
+    lot, and numbered pages over a tied sort can skip or repeat an item
+    between requests. A skipped id during seeding would later be announced
+    as a new citation; the cursor walk is the consistent one.
 
     All or nothing: a throttle or a failed page raises instead of returning
     what arrived so far. The citation alert diffs these lists against what it
@@ -491,16 +497,25 @@ def _paged_works(params: dict[str, str | int]) -> list[dict]:
         base["mailto"] = mailto
 
     items: list[dict] = []
-    for page in range(1, _CITATION_MAX_PAGES + 1):
+    seen: set[str] = set()
+    cursor: str | None = "*"
+    for _page in range(_CITATION_MAX_PAGES):
         if not openalex_slot():
             raise SourceThrottledError("openalex rate limit")
         resp = _session.get(
-            _API_URL, params={**base, "page": page}, headers=_headers(), timeout=_TIMEOUT
+            _API_URL, params={**base, "cursor": cursor}, headers=_headers(), timeout=_TIMEOUT
         )
         resp.raise_for_status()
-        batch = resp.json().get("results") or []
-        items.extend(batch)
-        if len(batch) < _MAX_PER_PAGE:
+        payload = resp.json() or {}
+        batch = payload.get("results") or []
+        for item in batch:
+            key = str(item.get("id") or "")
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append(item)
+        cursor = (payload.get("meta") or {}).get("next_cursor")
+        if not batch or not cursor:
             break
     return items
 

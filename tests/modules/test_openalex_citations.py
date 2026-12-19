@@ -54,24 +54,40 @@ def _works(n, start=0):
     ]
 
 
-def test_counts_page_until_short_page(monkeypatch):
+def _page(items, next_cursor=None):
+    return _Resp({"results": items, "meta": {"next_cursor": next_cursor}})
+
+
+def test_counts_follow_cursor_until_exhausted(monkeypatch):
     fake = _install(
         monkeypatch,
-        [_Resp({"results": _works(200)}), _Resp({"results": _works(3, start=200)})],
+        [_page(_works(200), "c2"), _page(_works(3, start=200), None)],
     )
     out = oa.author_work_counts("A1")
     assert len(out) == 203
-    assert [c["page"] for c in fake.calls] == [1, 2]
+    # Cursor paging, not page numbers: OpenAlex keeps a cursor walk
+    # consistent, while page= over a tied sort can skip or repeat items.
+    assert [c["cursor"] for c in fake.calls] == ["*", "c2"]
+    assert all("page" not in c for c in fake.calls)
     assert fake.calls[0]["filter"] == "author.id:A1"
     assert fake.calls[0]["per-page"] == 200
     assert out[0] == {"id": "W0", "title": "T0", "cited_by_count": 0}
 
 
 def test_counts_stop_at_ten_pages(monkeypatch):
-    fake = _install(monkeypatch, [_Resp({"results": _works(200)}) for _ in range(12)])
+    fake = _install(monkeypatch, [_page(_works(200, start=i * 200), f"c{i}") for i in range(12)])
     out = oa.author_work_counts("A1")
     assert len(fake.calls) == 10
     assert len(out) == 2000
+
+
+def test_citing_works_drop_repeated_ids(monkeypatch):
+    item = {"id": "https://openalex.org/W9", "title": "Citing", "authorships": []}
+    first = _works(199, start=1000) + [item]
+    _install(monkeypatch, [_page(first, "c2"), _page([item], None)])
+    ids = [c["id"] for c in oa.citing_works("W7")]
+    assert len(ids) == 200
+    assert ids.count("W9") == 1
 
 
 def test_counts_treat_missing_count_as_zero(monkeypatch):
@@ -133,7 +149,7 @@ def test_citing_works_shapes_items(monkeypatch):
 
 
 def test_citing_works_page_failure_raises(monkeypatch):
-    _install(monkeypatch, [_Resp({"results": _works(200)}), _Resp(status_code=500)])
+    _install(monkeypatch, [_page(_works(200), "c2"), _Resp(status_code=500)])
     with pytest.raises(requests.HTTPError):
         oa.citing_works("W7")
 

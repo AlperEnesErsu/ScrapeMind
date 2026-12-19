@@ -178,11 +178,19 @@ def check_citations(user: User) -> dict:
 
     if news:
         _notify(user, news)
-    _remember(user.id, to_remember)
-    for row in advanced:
-        row.cited_by_count = current[row.openalex_work_id]["cited_by_count"]
-        row.seeded = True
-    db.session.commit()
+    try:
+        _remember(user.id, to_remember)
+        for row in advanced:
+            row.cited_by_count = current[row.openalex_work_id]["cited_by_count"]
+            row.seeded = True
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        # Delivery already happened. Raising would hand this to the task's
+        # retry, which would send the same notification again minutes later;
+        # leaving the counts unadvanced means next week redoes it instead.
+        db.session.rollback()
+        logger.exception("citation_marking_failed", user_id=user.id)
+        failed += 1
 
     return {
         "hits": len(news),

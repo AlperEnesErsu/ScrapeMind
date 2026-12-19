@@ -108,11 +108,11 @@ kullanılır (kural 7). Her istekten önce `openalex_slot()` çağrılır; slot 
 
 - `author_work_counts(author_id) -> list[{"id","title","cited_by_count"}]`
   - `filter=author.id:A…`, `select=id,title,cited_by_count`, `per-page=200`.
-  - `page=` ile en fazla **10 sayfa** (2.000 makale).
+  - `cursor=*` ile (sayfa numarası değil: bağlı sıralamada atlama/tekrar yapar) en fazla **10 sayfa** (2.000 makale). Tekrarlanan kimlik atılır.
 - `citing_works(work_id) -> list[{"id","title","year","first_author","author_ids"}]`
   - `filter=cites:W…`, `select=id,title,publication_year,authorships`.
   - `sort=publication_date:desc`, `per-page=200`.
-  - `page=` ile en fazla **10 sayfa** (2.000 atıf).
+  - `cursor=*` ile en fazla **10 sayfa** (2.000 atıf). Tekrarlanan kimlik atılır.
   - Sayfalardan biri düşerse **tümü** düşer: exception. Kısmi liste, eksik
     kimlikleri "yeni" sandırırdı.
 

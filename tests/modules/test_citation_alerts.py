@@ -373,3 +373,20 @@ def test_openalex_disabled_is_skipped(db, user, oa, monkeypatch):
     monkeypatch.setenv("SCRAPE_SOURCES", "arxiv")
     assert ca.check_citations(user) == {"reason": "openalex_disabled"}
     assert oa.count_calls == 0
+
+
+def test_marking_failure_does_not_raise_or_repeat(db, user, oa, monkeypatch):
+    """Delivery already happened: a failed marking must not raise, or the
+    task's retry would send the same notification again minutes later."""
+    _seed(user, oa, {"W1": 0}, {})
+    oa.counts = {"W1": 1}
+    oa.citing = {"W1": ["C4"]}
+
+    def broken(user_id, pairs):
+        raise RuntimeError("statement timeout")
+
+    monkeypatch.setattr(ca, "_remember", broken)
+    result = ca.check_citations(user)
+    assert len(_notes(user)) == 1
+    assert result["sources"] == {"openalex": -1}
+    assert _row(user, "W1").cited_by_count == 0
