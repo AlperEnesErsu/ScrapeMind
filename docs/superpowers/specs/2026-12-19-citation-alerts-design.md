@@ -1,6 +1,6 @@
 # Atıf bildirimi ("makalen atıf aldı") — tasarım
 
-Tarih: 19 Aralık 2026 · Durum: taslak
+Tarih: 19 Aralık 2026 · Durum: onaylandı · Plan: `docs/superpowers/plans/2026-12-19-citation-alerts.md`
 
 ## Niyet ve neden
 
