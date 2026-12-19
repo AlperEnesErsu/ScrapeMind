@@ -390,3 +390,50 @@ def test_marking_failure_does_not_raise_or_repeat(db, user, oa, monkeypatch):
     assert len(_notes(user)) == 1
     assert result["sources"] == {"openalex": -1}
     assert _row(user, "W1").cited_by_count == 0
+
+
+def test_known_citations_are_written_in_chunks(db, user, oa, monkeypatch):
+    """Seeding can be thousands of rows: one statement per chunk keeps it
+    under any driver's bind-parameter limit."""
+    from sqlalchemy import event
+
+    monkeypatch.setattr(ca, "_REMEMBER_CHUNK", 2)
+    inserts = []
+
+    def count(conn, cursor, statement, params, context, executemany):
+        if statement.lstrip().upper().startswith("INSERT INTO KNOWN_CITATIONS"):
+            inserts.append(statement)
+
+    engine = db.engine
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        oa.counts = {"W1": 5}
+        oa.citing = {"W1": ["C1", "C2", "C3", "C4", "C5"]}
+        ca.check_citations(user)
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert len(inserts) == 3
+    assert len(_known(user)) == 5
+
+
+def test_throttle_mid_run_stops_the_loop(db, user, oa):
+    oa.counts = {"W1": 1, "W2": 1, "W3": 1}
+    oa.citing = {w: SourceThrottledError("openalex rate limit") for w in ("W1", "W2", "W3")}
+    result = ca.check_citations(user)
+    assert len(oa.citing_calls) == 1
+    assert result["sources"] == {"openalex": -1}
+    assert ResearcherWorkCitation.query.filter_by(user_id=user.id, seeded=True).count() == 0
+
+
+def test_seeding_keeps_a_share_of_the_run(db, user, oa):
+    """A prolific author whose papers rise every week must not starve the
+    works still waiting to be seeded."""
+    _seed(user, oa, {f"W{i}": 0 for i in range(40)}, {})
+    oa.counts = {**{f"W{i}": 1 for i in range(40)}, **{f"N{i}": 1 for i in range(10)}}
+    oa.citing = {w: [f"C{w}"] for w in oa.counts}
+    oa.citing_calls.clear()
+    ca.check_citations(user)
+    calls = oa.citing_calls
+    assert len(calls) == ca.MAX_WORKS_PER_RUN
+    assert sum(c.startswith("N") for c in calls) == ca.SEED_SLOTS == 5
+    assert sum(c.startswith("W") for c in calls) == 25
