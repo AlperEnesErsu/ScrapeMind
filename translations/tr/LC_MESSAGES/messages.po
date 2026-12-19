@@ -4885,6 +4885,9 @@ msgstr "Makalelerine yeni atıflar"
 msgid "and %(count)d more"
 msgstr "ve %(count)d tane daha"
 
+msgid "Your session ended during ORCID sign-in. Please try again."
+msgstr "ORCID girişi sırasında oturumun sona erdi. Lütfen tekrar dene."
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

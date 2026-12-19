@@ -208,7 +208,13 @@ def orcid_callback():
     # Single use: whatever happens next, this state is spent.
     expected = session.pop(ORCID_STATE_KEY, None)
     given = request.args.get("state", "")
-    if not expected or not hmac.compare_digest(expected, given):
+    if not expected:
+        # Nothing in the session at all: it expired (or was cleared) while the
+        # user was on orcid.org. Not a forgery -- tell them what happened.
+        return _orcid_failed(
+            "state_missing", "Your session ended during ORCID sign-in. Please try again."
+        )
+    if not hmac.compare_digest(expected, given):
         return _orcid_failed(
             "state_mismatch", "ORCID connection could not be verified. Please try again."
         )

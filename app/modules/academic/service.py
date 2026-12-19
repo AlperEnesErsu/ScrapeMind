@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 
 from flask import current_app
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from sqlalchemy.exc import IntegrityError
 
 from app.core.models.user import User
 from app.extensions import db
@@ -188,7 +189,14 @@ def verify_orcid(user: User, orcid: str) -> OrcidVerifyResult:
     mine.is_verified = True
     mine.verified_at = now
     mine.deleted_at = None  # verified_orcid() must see what was just verified
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Another account verified (or re-added) the same iD between our read
+        # and this write; the unique constraint settled it. A refusal, not a
+        # 500 -- and nobody was evicted, since the deletes rolled back too.
+        db.session.rollback()
+        return OrcidVerifyResult(error=ORCID_VERIFIED_ELSEWHERE)
 
     for uid in evicted:
         _notify_evicted(uid, orcid)
