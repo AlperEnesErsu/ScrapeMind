@@ -10,6 +10,7 @@
   'cited_last_year': _('%(year)d citations', year=c.year - 1),
 } %}
 
+<input type="hidden" name="sort" value="{{ c.sort }}" form="compare-form">
 {% if c.status == 'no_orcid' %}
 <div class="alert alert-light border" data-testid="compare-empty">
   {{ _('Verify your ORCID to compare yourself with the authors you follow.') }}
@@ -18,6 +19,10 @@
 {% elif c.status == 'unresolved' %}
 <div class="alert alert-light border" data-testid="compare-empty">
   {{ _('Your profile was not found on OpenAlex.') }}
+</div>
+{% elif c.status == 'lookup_failed' %}
+<div class="alert alert-warning py-2 small" role="status">
+  {{ _('Numbers could not be fetched right now.') }}
 </div>
 {% elif c.status == 'openalex_disabled' %}
 <div class="alert alert-light border" data-testid="compare-empty">

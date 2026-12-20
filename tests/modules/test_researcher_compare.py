@@ -282,3 +282,28 @@ def test_self_followed_under_other_id_appears_once(db, user, monkeypatch):
     merged.openalex_id = None
     db.session.commit()
     assert _build(user).unresolved_follows == 0
+
+
+def test_tied_rows_share_the_rank(db, user, monkeypatch):
+    """Level with someone is not behind them because their name comes first."""
+    _verify(db, user)
+    _follow(db, user, "Ahead", "A1")
+    _follow(db, user, "Level", "A2")
+    _metrics(monkeypatch, {SELF: {**_m(10), "name": "Zed"}, "A1": _m(20), "A2": _m(10)})
+    result = _build(user)
+    assert [r.openalex_id for r in result.rows] == ["A1", "A2", SELF]
+    assert result.rank == 2
+
+
+def test_failed_self_lookup_is_not_called_unknown(db, user, monkeypatch):
+    """OpenAlex not answering is not OpenAlex saying "no such author": the page
+    must not tell the researcher their profile does not exist."""
+    from app.modules.scrape.sources import openalex_source
+
+    def down(_value):
+        raise RuntimeError("openalex down")
+
+    verify_orcid(user, ORCID)
+    monkeypatch.setattr(openalex_source, "fetch_author", down)
+    _metrics(monkeypatch)
+    assert _build(user).status == "lookup_failed"

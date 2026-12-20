@@ -62,7 +62,7 @@ class Row:
 
 @dataclass
 class Comparison:
-    status: str  # "ok" | "no_orcid" | "unresolved" | "openalex_disabled"
+    status: str  # "ok" | "no_orcid" | "unresolved" | "lookup_failed" | "openalex_disabled"
     rows: list[Row] = field(default_factory=list)
     rank: int | None = None
     ranked: int = 0
@@ -117,9 +117,9 @@ def build_comparison(user, *, group, sort: str, today: date) -> Comparison:
     if not researcher._openalex_enabled():
         result.status = "openalex_disabled"
         return result
-    self_id = researcher.resolve_openalex_author(ident)
+    self_id, failed = researcher.lookup_author(ident)
     if not self_id:
-        result.status = "unresolved"
+        result.status = "lookup_failed" if failed else "unresolved"
         return result
 
     rows = [Row(name="", openalex_id=self_id, is_self=True)]
@@ -152,8 +152,9 @@ def build_comparison(user, *, group, sort: str, today: date) -> Comparison:
     without.sort(key=lambda r: r.name.casefold())
     result.rows = with_value + without
     result.ranked = len(with_value)
-    for position, row in enumerate(with_value, start=1):
+    for row in with_value:
         if row.is_self:
-            result.rank = position
+            # Level rows share a rank; the name order between them means nothing.
+            result.rank = 1 + sum(getattr(r, sort) > getattr(row, sort) for r in with_value)
             break
     return result

@@ -168,3 +168,34 @@ def test_failed_fetch_shows_notice(db, setup, monkeypatch):
     _metrics(monkeypatch, {}, failed=True)
     body = client.get(f"{TABLE}?lang=en").get_data(as_text=True)
     assert "Numbers could not be fetched right now." in body
+
+
+def test_group_form_keeps_the_sort_the_table_shows(db, setup, monkeypatch):
+    """A column click only swaps the table, so the sort the group form submits
+    has to arrive with the table."""
+    client, user = setup
+    _verify(db, user)
+    _metrics(monkeypatch)
+    db.session.add(AuthorGroup(user_id=user.id, name="Lab"))
+    db.session.commit()
+    field = '<input type="hidden" name="sort" value="%s" form="compare-form">'
+    page = client.get(f"{PAGE}?sort=works_count").get_data(as_text=True)
+    assert 'id="compare-form"' in page
+    assert page.count('name="sort"') == 1
+    assert field % "works_count" in page[page.index('id="compare-table"') :]
+    table = client.get(f"{TABLE}?sort=h_index").get_data(as_text=True)
+    assert field % "h_index" in table
+
+
+def test_failed_self_lookup_message(db, setup, monkeypatch):
+    from app.modules.scrape.sources import openalex_source
+
+    def down(_value):
+        raise RuntimeError("openalex down")
+
+    client, user = setup
+    verify_orcid(user, ORCID)
+    monkeypatch.setattr(openalex_source, "fetch_author", down)
+    body = client.get(TABLE).get_data(as_text=True)
+    assert "Numbers could not be fetched right now." in body
+    assert "not found on OpenAlex" not in body

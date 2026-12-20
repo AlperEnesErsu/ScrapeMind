@@ -280,3 +280,34 @@ def test_card_and_compare_share_cache(db, setup, monkeypatch):
     batch = author_metrics.metrics_for(["A5000000001"])
     assert len(calls) == 1
     assert batch.found["A5000000001"]["cited_by_count"] == 340
+
+
+def test_failed_lookup_is_remembered_shorter_than_an_unknown_orcid(db, setup, monkeypatch):
+    """One throttled call must not hide the card for an hour; an ORCID OpenAlex
+    really does not know may."""
+    from app.modules.scrape import ratelimit
+
+    ttls = {}
+
+    class _Redis(_FakeRedis):
+        def setex(self, key, ttl, value):
+            super().setex(key, ttl, value)
+            ttls[key] = ttl
+
+    _, user = setup
+    key = f"researcher_profile:miss:{ORCID}"
+    verify_orcid(user, ORCID)
+
+    down = _Redis()
+    monkeypatch.setattr(ratelimit, "_client", lambda: down)
+    calls = _fake_author(monkeypatch, RuntimeError("openalex down"))
+    assert rp.researcher_profile(user) is None
+    assert rp.researcher_profile(user) is None
+    assert len(calls) == 1
+    assert ttls[key] == 300
+
+    unknown = _Redis()
+    monkeypatch.setattr(ratelimit, "_client", lambda: unknown)
+    _fake_author(monkeypatch, None)
+    assert rp.researcher_profile(user) is None
+    assert ttls[key] == 3600

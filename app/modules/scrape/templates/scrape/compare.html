@@ -5,8 +5,7 @@
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h1 class="h4 mb-0">{{ _('Comparison') }}</h1>
     {% if groups %}
-    <form method="get" action="{{ url_for('scrape.researcher_compare') }}" class="d-flex gap-2">
-      <input type="hidden" name="sort" value="{{ sort }}">
+    <form id="compare-form" method="get" action="{{ url_for('scrape.researcher_compare') }}" class="d-flex gap-2">
       <label class="visually-hidden" for="compare-group">{{ _('Group') }}</label>
       <select id="compare-group" name="group" class="form-select form-select-sm"
               data-autosubmit>
@@ -25,6 +24,9 @@
   <div id="compare-table"
        hx-get="{{ url_for('scrape.researcher_compare_table', group=group.id if group else None, sort=sort) }}"
        hx-trigger="load" hx-swap="innerHTML">
+    {# The group form's sort field lives here: the table fragment replaces it
+       with the sort the table shows after a column click. #}
+    {% if groups %}<input type="hidden" name="sort" value="{{ sort }}" form="compare-form">{% endif %}
     <div class="text-muted small py-4">
       <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
       {{ _('Loading…') }}
