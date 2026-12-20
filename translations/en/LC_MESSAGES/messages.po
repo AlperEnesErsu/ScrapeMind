@@ -4846,6 +4846,9 @@ msgstr "New citations to your papers"
 msgid "and %(count)d more"
 msgstr "and %(count)d more"
 
+msgid "Your session ended during ORCID sign-in. Please try again."
+msgstr "Your session ended during ORCID sign-in. Please try again."
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

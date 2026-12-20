@@ -147,3 +147,28 @@ def test_verified_orcid_ignores_unverified(db, users):
     assert verified_orcid(a) is None
     verify_orcid(a, ORCID)
     assert verified_orcid(a).value == ORCID
+
+
+def test_concurrent_verify_loses_cleanly(db, users, monkeypatch):
+    """Two accounts verify the same iD at once: the second insert trips the
+    unique constraint. That is a refusal, not a 500."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.modules.academic import service as academic_service
+
+    a, _ = users
+    real_commit = academic_service.db.session.commit
+    tripped = []
+
+    def racing_commit():
+        if not tripped:
+            tripped.append(True)
+            raise IntegrityError("INSERT", {}, Exception("uq_id_type_value"))
+        return real_commit()
+
+    monkeypatch.setattr(academic_service.db.session, "commit", racing_commit)
+    res = verify_orcid(a, ORCID)
+    assert res.error == "This ORCID is already verified on another account."
+    assert res.identifier is None
+    monkeypatch.undo()
+    assert _orcid_rows(db) == []

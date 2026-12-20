@@ -32,8 +32,14 @@ logger = structlog.get_logger(__name__)
 
 #: Works whose citing list is fetched in one run; news first, then silent seeding.
 MAX_WORKS_PER_RUN = 30
+#: Of those, slots kept for silent seeding while any work waits for it, so
+#: an author whose papers rise every week cannot starve the backlog.
+SEED_SLOTS = 5
 #: Citation lines in one notification; the rest become "and N more".
 MAX_LINES = 10
+#: Rows per INSERT into `known_citations`. Seeding can be tens of thousands
+#: of rows; chunks keep each statement under any driver's bind-parameter cap.
+_REMEMBER_CHUNK = 5000
 _TITLE_MAX = 512
 
 
@@ -58,8 +64,9 @@ def _remember(user_id: int, pairs: list[tuple[str, str]]) -> None:
         {"user_id": user_id, "cited_work_id": cited, "citing_work_id": citing}
         for cited, citing in pairs
     ]
-    stmt = pg_insert(KnownCitation.__table__).values(rows)
-    db.session.execute(stmt.on_conflict_do_nothing(constraint="uq_known_citation"))
+    for start in range(0, len(rows), _REMEMBER_CHUNK):
+        stmt = pg_insert(KnownCitation.__table__).values(rows[start : start + _REMEMBER_CHUNK])
+        db.session.execute(stmt.on_conflict_do_nothing(constraint="uq_known_citation"))
     db.session.commit()
 
 
@@ -152,7 +159,9 @@ def check_citations(user: User) -> dict:
         reverse=True,
     )
     unseeded = [rows[wid] for wid in current if not rows[wid].seeded]
-    queue = (rising + unseeded)[:MAX_WORKS_PER_RUN]
+    seed_share = min(SEED_SLOTS, len(unseeded))
+    news_share = min(len(rising), MAX_WORKS_PER_RUN - seed_share)
+    queue = rising[:news_share] + unseeded[: MAX_WORKS_PER_RUN - news_share]
 
     news: list[tuple[dict, str]] = []
     to_remember: list[tuple[str, str]] = []
@@ -162,6 +171,12 @@ def check_citations(user: User) -> dict:
         wid = row.openalex_work_id
         try:
             citing = openalex_source.citing_works(wid)
+        except SourceThrottledError:
+            # The budget is spent for everyone: asking again for each
+            # remaining work would only fail the same way.
+            logger.info("citing_works_throttled", user_id=user.id, work_id=wid)
+            failed += 1
+            break
         except Exception:  # noqa: BLE001 — leave the row alone, retry next week
             logger.warning("citing_works_failed", user_id=user.id, work_id=wid)
             failed += 1

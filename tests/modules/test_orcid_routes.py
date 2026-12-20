@@ -222,3 +222,36 @@ def test_manual_add_of_held_orcid_suggests_connect(db, setup, other, orcid_env):
     )
     body = resp.get_data(as_text=True)
     assert "registered on another account but not verified" in body
+
+
+def test_callback_after_session_ended_says_so(db, setup, orcid_env, monkeypatch):
+    """No state in the session at all (it expired while the user was on
+    orcid.org) is not a forgery: say what happened."""
+    client, _ = setup
+    _exchange_must_not_run(monkeypatch)
+    resp = client.get(f"{CALLBACK}?code=c&state=anything")
+    assert resp.status_code == 302
+    assert "Your session ended during ORCID sign-in. Please try again." in _flashes(client)
+    reasons = [
+        a.changes.get("reason")
+        for a in AuditLog.query.filter_by(action="user.identifier_verify_failed")
+    ]
+    assert reasons == ["state_missing"]
+
+
+def test_unverified_badge_hidden_when_flow_off(db, setup, monkeypatch):
+    """With no way to verify, an "Unverified" badge on an ORCID only nags."""
+    client, uid = setup
+    monkeypatch.delenv("ORCID_CLIENT_ID", raising=False)
+    monkeypatch.delenv("ORCID_CLIENT_SECRET", raising=False)
+    add_identifier(db.session.get(User, uid), "orcid", ORCID)
+    page = client.get(TAB + "&lang=en").get_data(as_text=True)
+    assert ORCID in page
+    assert "Unverified" not in page
+
+
+def test_unverified_badge_shown_when_flow_on(db, setup, orcid_env):
+    client, uid = setup
+    add_identifier(db.session.get(User, uid), "orcid", ORCID)
+    page = client.get(TAB + "&lang=en").get_data(as_text=True)
+    assert "Unverified" in page

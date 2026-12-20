@@ -29,7 +29,7 @@
       <strong>{{ i.value }}</strong>
       {% if i.is_verified %}
         <span class="badge rounded-pill text-bg-success-subtle text-success">{{ _('Verified') }}</span>
-      {% elif i.type.code in ('email', 'orcid') %}
+      {% elif i.type.code == 'email' or (i.type.code == 'orcid' and orcid_connect_enabled) %}
         <span class="badge rounded-pill text-bg-warning-subtle text-warning">{{ _('Unverified') }}</span>
       {% endif %}
     </span>

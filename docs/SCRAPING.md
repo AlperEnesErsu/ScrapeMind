@@ -760,6 +760,6 @@ Tasarım: `docs/superpowers/specs/2026-12-19-citation-alerts-design.md`.
 - **Önce teslim, sonra işaret** (PR #71 dersi). Liste çekme ya da sayfalardan
   biri düşerse o makaleye dokunulmaz; sayı ilerlemez, gelecek hafta yeniden
   görülür.
-- **Tavanlar:** koşu başına 30 makale (önce haber, sonra sessiz tohumlama), liste
+- **Tavanlar:** koşu başına 30 makale (önce haber; bekleyen varsa 5 yer sessiz tohumlamaya ayrılır), liste
   başına 10 sayfa × 200. 2.000'den fazla atıfı olan bir makalede en yeni
   2.000'in ötesi görülmez — bilinen kısıt.
