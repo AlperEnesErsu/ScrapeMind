@@ -152,6 +152,7 @@ from app.modules.scrape.service.papers import (  # noqa: F401
     upsert_paper,
     upsert_paper_status,
 )
+from app.modules.scrape.service.author_metrics import metrics_for  # noqa: F401
 from app.modules.scrape.service.patents import (  # noqa: F401
     patent_sources,
     patent_sources_available,

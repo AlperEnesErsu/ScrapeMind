@@ -1,6 +1,7 @@
 """The researcher's own view, built from their verified ORCID.
 
-OpenAlex is never reached: `openalex_source.fetch_author` is monkeypatched.
+OpenAlex is never reached: `openalex_source.fetch_author` and
+`openalex_source.author_metrics` are monkeypatched.
 """
 
 import pytest
@@ -59,7 +60,27 @@ def _fake_author(monkeypatch, result=AUTHOR):
             raise result
         return result
 
+    def fake_metrics(ids):
+        # Counts come from the batched metrics call (shared with the
+        # comparison page); resolution still goes through fetch_author.
+        calls.append(list(ids))
+        if isinstance(result, Exception):
+            raise result
+        if not result:
+            return {}
+        return {
+            result["id"]: {
+                "name": result["name"],
+                "works_count": result["works_count"],
+                "cited_by_count": result["cited_by_count"],
+                "h_index": 5,
+                "i10_index": 4,
+                "by_year": {},
+            }
+        }
+
     monkeypatch.setattr(openalex_source, "fetch_author", fake)
+    monkeypatch.setattr(openalex_source, "author_metrics", fake_metrics)
     return calls
 
 
@@ -239,3 +260,23 @@ def test_callback_runs_resolution_hook(db, setup, monkeypatch):
     client.get("/academic/profile/identifiers/orcid/callback?code=c&state=s")
     row = UserIdentifier.query.filter_by(value=ORCID).one()
     assert row.openalex_author_id == "A5000000001"
+
+
+def test_card_and_compare_share_cache(db, setup, monkeypatch):
+    """The card and the comparison page read one cache, so "you" never shows
+    two different citation totals on two pages."""
+    from app.modules.scrape import ratelimit
+    from app.modules.scrape.service import author_metrics
+
+    _, user = setup
+    fake = _FakeRedis()
+    monkeypatch.setattr(ratelimit, "_client", lambda: fake)
+    ident = verify_orcid(user, ORCID).identifier
+    ident.openalex_author_id = "A5000000001"
+    db.session.commit()
+    calls = _fake_author(monkeypatch)
+    rp.researcher_profile(user)
+    assert len(calls) == 1
+    batch = author_metrics.metrics_for(["A5000000001"])
+    assert len(calls) == 1
+    assert batch.found["A5000000001"]["cited_by_count"] == 340
