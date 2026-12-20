@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{{ _('Comparison') }}{% endblock %}
 {% block content %}
-<div class="container-fluid py-3" style="max-width: 1100px;">
+<div class="container-fluid py-3">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h1 class="h4 mb-0">{{ _('Comparison') }}</h1>
     {% if groups %}
@@ -9,7 +9,7 @@
       <input type="hidden" name="sort" value="{{ sort }}">
       <label class="visually-hidden" for="compare-group">{{ _('Group') }}</label>
       <select id="compare-group" name="group" class="form-select form-select-sm"
-              onchange="this.form.submit()">
+              data-autosubmit>
         <option value="">{{ _('All authors I follow') }}</option>
         {% for g in groups %}
         <option value="{{ g.id }}" {% if group and group.id == g.id %}selected{% endif %}>

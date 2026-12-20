@@ -53,8 +53,13 @@ def resolve_openalex_author(ident: UserIdentifier) -> str | None:
         return ident.openalex_author_id
     if not _openalex_enabled():
         return None
+    # An ORCID OpenAlex does not know (or a failed lookup) is remembered for
+    # an hour, so no caller spends the shared budget on it every view.
+    if _missed(ident.value):
+        return None
     data = _fetch(ident.value)
     if not data or not data.get("id"):
+        _mark_miss(ident.value)
         return None
     author_id = data["id"]
     ident.openalex_author_id = author_id

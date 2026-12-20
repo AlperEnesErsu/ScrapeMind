@@ -240,3 +240,45 @@ def test_toggle_registered_default_true():
 
     toggle = next(t for t in all_system_toggles() if t.key == "researcher_compare_enabled")
     assert toggle.default is True
+
+
+def test_unresolvable_self_is_looked_up_once(db, user, monkeypatch):
+    """A verified ORCID OpenAlex does not know must not cost a lookup on every
+    view or sort click."""
+    from app.modules.scrape import ratelimit
+    from app.modules.scrape.sources import openalex_source
+
+    class _FakeRedis:
+        def __init__(self):
+            self.store = {}
+
+        def get(self, key):
+            return self.store.get(key)
+
+        def setex(self, key, ttl, value):
+            self.store[key] = value
+
+    fake = _FakeRedis()
+    monkeypatch.setattr(ratelimit, "_client", lambda: fake)
+    verify_orcid(user, ORCID)
+    lookups = []
+    monkeypatch.setattr(openalex_source, "fetch_author", lambda v: lookups.append(v) or None)
+    _metrics(monkeypatch)
+    assert _build(user).status == "unresolved"
+    assert _build(user).status == "unresolved"
+    assert len(lookups) == 1
+
+
+def test_self_followed_under_other_id_appears_once(db, user, monkeypatch):
+    """Following your own ORCID counts as "you" even when the follow resolved
+    to a different (merged) OpenAlex id, or to none."""
+    _verify(db, user)
+    merged = UserAuthor(user_id=user.id, author_name="Me, older id", openalex_id="A9", orcid=ORCID)
+    db.session.add(merged)
+    db.session.commit()
+    _metrics(monkeypatch, {SELF: _m(5), "A9": _m(5)})
+    result = _build(user)
+    assert [r.openalex_id for r in result.rows] == [SELF]
+    merged.openalex_id = None
+    db.session.commit()
+    assert _build(user).unresolved_follows == 0

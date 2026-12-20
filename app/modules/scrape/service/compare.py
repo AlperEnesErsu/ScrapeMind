@@ -125,6 +125,10 @@ def build_comparison(user, *, group, sort: str, today: date) -> Comparison:
     rows = [Row(name="", openalex_id=self_id, is_self=True)]
     seen = {self_id}
     for peer in _peers(user, group):
+        # Following your own ORCID is "you", whichever OpenAlex id (or none)
+        # that follow resolved to — ids can diverge after an author merge.
+        if peer.orcid and peer.orcid == ident.value:
+            continue
         if not peer.openalex_id:
             result.unresolved_follows += 1
             continue
