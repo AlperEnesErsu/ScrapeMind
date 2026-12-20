@@ -4888,6 +4888,82 @@ msgstr "ve %(count)d tane daha"
 msgid "Your session ended during ORCID sign-in. Please try again."
 msgstr "ORCID girişi sırasında oturumun sona erdi. Lütfen tekrar dene."
 
+#, python-format
+msgid ""
+"%(count)d followed authors are not in the comparison because OpenAlex "
+"could not resolve them."
+msgstr "%(count)d takip edilen yazar OpenAlex'te çözülemediği için kıyasta yok."
+
+#, python-format
+msgid "%(year)d citations"
+msgstr "%(year)d atıf"
+
+msgid "All authors I follow"
+msgstr "Tüm takip ettiklerim"
+
+msgid "Author"
+msgstr "Yazar"
+
+msgid "Compare with authors I follow"
+msgstr "Takip ettiklerimle kıyasla"
+
+msgid "Comparison"
+msgstr "Kıyas"
+
+msgid "Follow authors to compare yourself with them."
+msgstr "Kıyaslanmak için yazar takip et."
+
+msgid "Group"
+msgstr "Grup"
+
+#, python-format
+msgid "Group: %(name)s"
+msgstr "Grup: %(name)s"
+
+msgid "Identifiers"
+msgstr "Kimlikler"
+
+msgid "Not found on OpenAlex"
+msgstr "OpenAlex'te bulunamadı"
+
+msgid "Numbers could not be fetched right now."
+msgstr "Sayılar şu an alınamadı."
+
+msgid "Numbers from OpenAlex, at most 24 hours old."
+msgstr "Sayılar OpenAlex'ten, en fazla 24 saat önceki hâliyle."
+
+msgid "OpenAlex is turned off, so no comparison can be made."
+msgstr "OpenAlex kapalı olduğu için kıyas yapılamıyor."
+
+msgid "Show"
+msgstr "Göster"
+
+msgid "Verify your ORCID to compare yourself with the authors you follow."
+msgstr "Takip ettiğin yazarlarla kıyaslanmak için ORCID'ini doğrula."
+
+msgid "Works"
+msgstr "Yayın"
+
+msgid "You"
+msgstr "Sen"
+
+#, python-format
+msgid "You rank %(rank)d of %(total)d by %(metric)s."
+msgstr "%(total)d kişi içinde %(metric)s sıralamasında %(rank)d. sıradasın."
+
+msgid "Your profile was not found on OpenAlex."
+msgstr "Profilin OpenAlex'te bulunamadı."
+
+msgid "Researcher comparison"
+msgstr "Araştırmacı kıyası"
+
+msgid ""
+"Let researchers with a verified ORCID compare their OpenAlex metrics with"
+" the authors they follow."
+msgstr ""
+"Doğrulanmış ORCID'i olan araştırmacılar OpenAlex ölçülerini takip "
+"ettikleri yazarlarla kıyaslayabilsin."
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

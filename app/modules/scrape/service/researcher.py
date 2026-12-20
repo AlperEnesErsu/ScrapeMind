@@ -18,13 +18,11 @@ HTMX fragment, so a slow OpenAlex delays the card, not the page.
 
 from __future__ import annotations
 
-import json
-
 import structlog
 
 from app.extensions import db
-from app.modules.scrape.service.author_metrics import metrics_for
 from app.modules.academic.models import UserIdentifier
+from app.modules.scrape.service.author_metrics import metrics_for
 
 logger = structlog.get_logger(__name__)
 

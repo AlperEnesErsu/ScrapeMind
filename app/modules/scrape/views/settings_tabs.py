@@ -195,6 +195,7 @@ def _authors_ctx():
         MAX_AUTHOR_GROUPS,
         MAX_GROUP_MEMBERS,
         MAX_USER_AUTHORS,
+        compare_enabled,
         list_author_groups,
         list_group_members,
         list_user_authors,
@@ -234,6 +235,8 @@ def _authors_ctx():
         # rendered once per group from one shared form instance, producing
         # duplicate `id="years"` markup across group panels.
         "year_choices": list(range(REPORT_MIN_YEARS, REPORT_MAX_YEARS + 1)),
+        # The comparison needs "you", i.e. a verified ORCID (followed or not).
+        "compare_link": bool(own) and compare_enabled(),
     }
 
 

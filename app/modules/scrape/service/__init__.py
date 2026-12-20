@@ -32,6 +32,7 @@ from app.modules.scrape.service.author_groups import (  # noqa: F401
     remove_group_member,
     rename_author_group,
 )
+from app.modules.scrape.service.author_metrics import metrics_for  # noqa: F401
 from app.modules.scrape.service.authors import (  # noqa: F401
     AUTHOR_CAP_MESSAGE,
     MAX_USER_AUTHORS,
@@ -65,6 +66,10 @@ from app.modules.scrape.service.channels import (  # noqa: F401
     toggle_user_channel,
 )
 from app.modules.scrape.service.citation_alerts import check_citations  # noqa: F401
+from app.modules.scrape.service.compare import (  # noqa: F401
+    build_comparison,
+    compare_enabled,
+)
 from app.modules.scrape.service.exports import (  # noqa: F401
     papers_to_bibtex,
     papers_to_csv,
@@ -151,11 +156,6 @@ from app.modules.scrape.service.papers import (  # noqa: F401
     link_user_papers,
     upsert_paper,
     upsert_paper_status,
-)
-from app.modules.scrape.service.author_metrics import metrics_for  # noqa: F401
-from app.modules.scrape.service.compare import (  # noqa: F401
-    build_comparison,
-    compare_enabled,
 )
 from app.modules.scrape.service.patents import (  # noqa: F401
     patent_sources,

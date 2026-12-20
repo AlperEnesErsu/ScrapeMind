@@ -75,6 +75,10 @@ from app.modules.scrape.views.authors import (  # noqa: E402, F401
     submit_group_rename,
     submit_group_report,
 )
+from app.modules.scrape.views.compare import (  # noqa: E402, F401
+    researcher_compare,
+    researcher_compare_table,
+)
 from app.modules.scrape.views.live_search import (  # noqa: E402, F401
     follow_message,
     live_author,

@@ -1,0 +1,91 @@
+{# HTMX fragment for scrape.researcher_compare_table. `c` is a
+   service.compare.Comparison. Building it may wait on OpenAlex; the page
+   around it does not. #}
+{% set metric_labels = {
+  'works_count': _('Works'),
+  'cited_by_count': _('Citations'),
+  'h_index': 'h-index',
+  'i10_index': 'i10-index',
+  'cited_this_year': _('%(year)d citations', year=c.year),
+  'cited_last_year': _('%(year)d citations', year=c.year - 1),
+} %}
+
+{% if c.status == 'no_orcid' %}
+<div class="alert alert-light border" data-testid="compare-empty">
+  {{ _('Verify your ORCID to compare yourself with the authors you follow.') }}
+  <a href="{{ url_for('settings.workspace', tab='identifiers') }}">{{ _('Identifiers') }}</a>
+</div>
+{% elif c.status == 'unresolved' %}
+<div class="alert alert-light border" data-testid="compare-empty">
+  {{ _('Your profile was not found on OpenAlex.') }}
+</div>
+{% elif c.status == 'openalex_disabled' %}
+<div class="alert alert-light border" data-testid="compare-empty">
+  {{ _('OpenAlex is turned off, so no comparison can be made.') }}
+</div>
+{% else %}
+
+{% if c.failed %}
+<div class="alert alert-warning py-2 small" role="status">
+  {{ _('Numbers could not be fetched right now.') }}
+</div>
+{% endif %}
+
+{% if c.rank %}
+<p class="mb-2">
+  {{ _('You rank %(rank)d of %(total)d by %(metric)s.', rank=c.rank, total=c.ranked, metric=metric_labels[c.sort]) }}
+</p>
+{% endif %}
+
+<div class="table-responsive position-relative">
+  <table class="table table-sm align-middle mb-2">
+    <thead>
+      <tr>
+        <th scope="col">{{ _('Author') }}</th>
+        {% for key, label in metric_labels.items() %}
+        <th scope="col" class="text-end {% if key in ('i10_index', 'cited_last_year') %}d-none d-md-table-cell{% endif %}"
+            {% if key == c.sort %}aria-sort="descending"{% endif %}>
+          <a href="#" class="text-decoration-none {% if key == c.sort %}fw-semibold{% else %}text-reset{% endif %}"
+             hx-get="{{ url_for('scrape.researcher_compare_table', group=group.id if group else None, sort=key) }}"
+             hx-target="#compare-table" hx-swap="innerHTML">{{ label }}</a>
+        </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in c.rows %}
+      <tr {% if r.is_self %}class="table-active fw-semibold" data-testid="compare-self"{% endif %}>
+        <th scope="row" class="fw-normal">
+          {% if r.is_self %}
+          <span class="fw-semibold"><i class="bi bi-caret-right-fill me-1" aria-hidden="true"></i>{{ _('You') }}</span>
+          {% else %}
+          <a href="{{ url_for('scrape.live_author', author_id=r.openalex_id) }}" class="text-decoration-none">{{ r.name }}</a>
+          {% endif %}
+          {% if r.not_found %}
+          <div class="small text-muted">{{ _('Not found on OpenAlex') }}</div>
+          {% endif %}
+        </th>
+        {% for key in metric_labels %}
+        {% set value = r[key] %}
+        <td class="text-end font-monospace {% if key in ('i10_index', 'cited_last_year') %}d-none d-md-table-cell{% endif %}">
+          {{ '—' if value is none else value }}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if c.rows|length == 1 %}
+<p class="small mb-2">
+  <a href="{{ url_for('settings.workspace', tab='authors') }}">{{ _('Follow authors to compare yourself with them.') }}</a>
+</p>
+{% endif %}
+{% if c.unresolved_follows %}
+<p class="small text-muted mb-1">
+  {{ _('%(count)d followed authors are not in the comparison because OpenAlex could not resolve them.', count=c.unresolved_follows) }}
+</p>
+{% endif %}
+<p class="small text-muted mb-0">{{ _('Numbers from OpenAlex, at most 24 hours old.') }}</p>
+{% endif %}
