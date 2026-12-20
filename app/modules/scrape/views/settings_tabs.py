@@ -288,6 +288,17 @@ def _register_system_toggles():
         credentials_ok=lambda: bool(os.getenv("SCOPUS_API_KEY")),
         missing_credentials_hint="Set SCOPUS_API_KEY (and SCOPUS_INSTTOKEN off campus).",
     )
+    # On out of the box: it calls nothing metered beyond the OpenAlex budget
+    # every other feature already shares, and an admin can turn it off.
+    register_system_toggle(
+        "researcher_compare_enabled",
+        label="Researcher comparison",
+        help_text=(
+            "Let researchers with a verified ORCID compare their OpenAlex metrics "
+            "with the authors they follow."
+        ),
+        default=True,
+    )
 
 
 def _render_settings_tab(tab: str, **ctx):
