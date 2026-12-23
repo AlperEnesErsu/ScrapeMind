@@ -436,7 +436,8 @@ def test_digest_email_link_uses_app_base_url_not_localhost(app, db, clean_user, 
     """Regression guard: the digest email used to hardcode
     "http://localhost:5000/dashboard" — every prod email carried a dead link.
     The link must come from config APP_BASE_URL, with its trailing slash
-    stripped so we don't end up with a doubled "//dashboard"."""
+    stripped so we don't end up with a doubled slash. It also has to be a page
+    that exists: it said /dashboard long after the home page had moved to /."""
     import app.core.email.service as email_service
     from app.tasks.digest_tasks import run_for_user
 
@@ -463,8 +464,10 @@ def test_digest_email_link_uses_app_base_url_not_localhost(app, db, clean_user, 
         run_for_user.delay(clean_user.id, "daily").get()
 
         assert sent, "send_email was never called"
-        assert "https://example.test/dashboard" in sent["body"]
-        assert "//dashboard" not in sent["body"].replace("https://", "")
+        link_line = next(ln for ln in sent["body"].splitlines() if ln.startswith("https://"))
+        assert link_line == "https://example.test/"
+        path = link_line.removeprefix("https://example.test")
+        assert app.test_client().get(path).status_code != 404
         assert "localhost" not in sent["body"]
 
 

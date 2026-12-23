@@ -71,7 +71,7 @@ def user_new():
         username = form.username.data.strip()
         email = form.email.data.strip().lower()
 
-        role_ids = [int(rid) for rid in request.form.getlist("role_ids")]
+        role_ids = request.form.getlist("role_ids", type=int)
         # What the actor may hand out first, then the unique constraints.
         if form.is_superuser.data and not current_user.is_superuser:
             form.is_superuser.errors.append(
@@ -143,7 +143,7 @@ def user_edit(user_id: int):
         if is_superuser != user.is_superuser and not current_user.is_superuser:
             flash(_("Only a superuser can grant or revoke superuser status."), "danger")
             return redirect(url_for("users.user_edit", user_id=user.id))
-        role_ids = [int(rid) for rid in request.form.getlist("role_ids")]
+        role_ids = request.form.getlist("role_ids", type=int)
         # Adding a role and taking one away are both grants of a kind.
         if _refuse_ungrantable_roles(set(role_ids) ^ selected_role_ids):
             return redirect(url_for("users.user_edit", user_id=user.id))

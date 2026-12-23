@@ -2500,6 +2500,10 @@ msgstr "Collection name is too long."
 msgid "A collection with that name already exists."
 msgstr "A collection with that name already exists."
 
+#: app/core/rbac/routes.py
+msgid "A role with that name already exists."
+msgstr "A role with that name already exists."
+
 msgid "New collection"
 msgstr "New collection"
 

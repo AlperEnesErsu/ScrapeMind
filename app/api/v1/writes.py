@@ -16,6 +16,7 @@ from flask import g, request
 from app.api.v1 import api_v1_bp
 from app.api.v1.decorators import jwt_required
 from app.api.v1.errors import error_response
+from app.api.v1.payload import read_payload
 from app.api.v1.serializers import note_to_dict, user_paper_to_dict
 from app.core.audit.middleware import log_action
 from app.modules.scrape.service import (
@@ -31,10 +32,6 @@ from app.modules.scrape.service import (
 )
 
 _NOT_FOUND = ("not_found", "Paper not found in your library.")
-
-
-def _payload():
-    return request.get_json(silent=True) or request.form
 
 
 def _own_paper(user_paper_id: int):
@@ -124,7 +121,7 @@ def create_note(user_paper_id: int):
     link, err = _own_paper(user_paper_id)
     if err is not None:
         return err
-    data = _payload()
+    data = read_payload()
     note = add_note(link, data.get("body") or "", data.get("tag"))
     if note is None:
         return error_response(422, "empty_body", "Note body must not be empty.")
@@ -140,7 +137,7 @@ def update_note(note_id: int):
     note = get_note_for_user(g.api_user, note_id)
     if note is None:
         return error_response(404, "not_found", "Note not found.")
-    data = _payload()
+    data = read_payload()
     # PATCH semantics: an omitted field keeps its current value.
     body = data.get("body")
     tag = data.get("tag", note.tag)

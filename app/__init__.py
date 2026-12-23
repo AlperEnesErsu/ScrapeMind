@@ -552,10 +552,38 @@ def _register_blueprints(app: Flask) -> None:
 
 
 def _register_error_handlers(app: Flask) -> None:
-    from flask import jsonify, render_template, request
+    from flask import abort, jsonify, render_template, request
+    from sqlalchemy.exc import DataError
 
     def _wants_json() -> bool:
         return request.path.startswith("/api/")
+
+    @app.before_request
+    def _refuse_nul_characters():
+        """Postgres text cannot hold NUL, so one in a search box was a 500.
+
+        Only form and query values: a file upload is bytes and may hold them.
+        """
+        if any("\x00" in value for value in request.values.values()):
+            abort(400)
+
+    @app.errorhandler(400)
+    def bad_request(e):
+        if _wants_json():
+            return jsonify({"error": {"code": "bad_request", "message": "Bad request."}}), 400
+        return e
+
+    @app.errorhandler(DataError)
+    def value_out_of_range(e):
+        """The database refused a value: ?page=99999999999999999999, or text
+        longer than its column. The request is wrong, not the server. Logged,
+        because a form reaching this is missing a validator.
+        """
+        db.session.rollback()
+        logger.warning("value_refused_by_database", path=request.path, error=str(e.orig))
+        if _wants_json():
+            return jsonify({"error": {"code": "bad_request", "message": "Bad request."}}), 400
+        return render_template("errors/404.html"), 400
 
     @app.errorhandler(403)
     def forbidden(e):

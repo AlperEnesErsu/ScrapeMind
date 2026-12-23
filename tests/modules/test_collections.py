@@ -232,3 +232,23 @@ def test_public_page_rejects_unknown_token(client):
 
 def test_collections_require_login(client):
     assert client.get("/library/collections", follow_redirects=False).status_code in (302, 401)
+
+
+def test_a_deleted_collections_name_can_be_used_again(db, ctx):
+    """The unique constraint counts soft-deleted rows; this was a 500."""
+    owner = ctx["collector"]
+    first, _ = cs.create_collection(owner, "Thesis")
+    cs.delete_collection(first)
+    second, err = cs.create_collection(owner, "Thesis")
+    assert err is None
+
+    cs.delete_collection(second)
+    other, _ = cs.create_collection(owner, "Other")
+    assert cs.rename_collection(other, "Thesis", None) == (True, None)
+
+
+def test_rename_holds_the_same_length_limits_as_create(db, ctx):
+    coll, _ = cs.create_collection(ctx["collector"], "Short", "d" * 600)
+    assert len(coll.description) == 500
+    ok, err = cs.rename_collection(coll, "x" * 121, None)
+    assert not ok and err == "Collection name is too long."

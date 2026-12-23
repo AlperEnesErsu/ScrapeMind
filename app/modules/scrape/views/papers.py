@@ -341,8 +341,9 @@ def add_citation_paper(user_paper_id: int):
     if link is None:
         abort(404)
 
-    data = request.get_json(silent=True) or request.form
-    title = (data.get("title") or "").strip()
+    body = request.get_json(silent=True)
+    data = body if isinstance(body, dict) else request.form
+    title = str(data.get("title") or "").strip()
     if not title:
         return jsonify({"status": "error", "message": "Title is required"}), 400
 
