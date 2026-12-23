@@ -41,7 +41,7 @@
       <div class="fw-semibold">{{ c.name }}</div>
       {% if c.description %}<div class="small text-muted">{{ c.description }}</div>{% endif %}
     </div>
-    <span class="badge text-bg-secondary rounded-pill">{{ c.papers|length }}</span>
+    <span class="badge text-bg-secondary rounded-pill">{{ paper_counts.get(c.id, 0) }}</span>
   </a>
   {% endfor %}
 </div>

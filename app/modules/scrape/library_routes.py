@@ -275,7 +275,9 @@ def _get_own_collection_or_404(collection_id: int):
 @login_required
 def collections():
     return render_template(
-        "library/collections.html", collections=cs.list_collections(current_user)
+        "library/collections.html",
+        collections=cs.list_collections(current_user),
+        paper_counts=cs.paper_counts(current_user),
     )
 
 
