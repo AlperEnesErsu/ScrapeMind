@@ -23,8 +23,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 # directory *and its ownership*, so `uploads` comes up writable only because
 # this directory exists here owned by this user. A uid that moved between
 # builds would leave an existing volume owned by a user that no longer exists.
+#
+# `/app` itself stays root-owned, so anything written at run time needs its own
+# directory here: /app/run holds beat's schedule file (without it beat exits with
+# "Permission denied: 'celerybeat-schedule'" and no periodic task ever runs) and
+# /app/data/patent_bulk the weekly USPTO archives.
 RUN useradd --create-home --uid 10001 app \
-    && mkdir -p /app/app/core/static/uploads
+    && mkdir -p /app/app/core/static/uploads /app/data/patent_bulk /app/run
 
 COPY --chown=app:app . .
 
@@ -34,7 +39,7 @@ COPY --chown=app:app . .
 RUN python scripts/compile_translations.py --force
 
 RUN chmod +x docker/entrypoint.sh \
-    && chown -R app:app /app/app/core/static/uploads
+    && chown -R app:app /app/app/core/static/uploads /app/data /app/run
 
 USER app
 

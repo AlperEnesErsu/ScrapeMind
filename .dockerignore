@@ -1,0 +1,38 @@
+# `COPY . .` in docker/Dockerfile takes the whole build context. Without this
+# file that included .env and .env.prod, so every image carried the deployment's
+# secrets in a layer: anyone who can pull or save the image could read them.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Version control and tooling state -- no use at run time.
+.git
+.github
+.claude
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+__pycache__
+**/__pycache__
+**/*.pyc
+venv
+.venv
+node_modules
+**/node_modules
+ui-audit-pages
+e2e
+
+# Local data. Uploads live on a volume; the patent archives are ~100 MB each.
+*.db
+*.log
+logs
+instance
+flask_session
+celerybeat-schedule*
+app/core/static/uploads
+data

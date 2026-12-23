@@ -133,7 +133,8 @@ services:
     # server instead of a Celery worker. docker-compose.prod.yml has had this
     # line all along; dev did not, so the whole `tasks` profile ran gunicorn.
     entrypoint: []
-    command: celery -A app.tasks beat --loglevel=info
+    # /app/run: the only place the image's non-root user can write the schedule.
+    command: celery -A app.tasks beat -s /app/run/celerybeat-schedule --loglevel=info
     depends_on:
       redis:
         condition: service_healthy
