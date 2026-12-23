@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
 
 import structlog
+from authlib.common.errors import AuthlibBaseError
 from flask import flash, redirect, render_template, request, session, url_for
 from flask_babel import _
 from flask_login import current_user, login_required, login_user, logout_user
+from requests import RequestException
 
 from app.core.audit.middleware import log_action
 from app.core.auth import auth_bp
@@ -55,7 +57,11 @@ def _login_and_redirect(user, *, remember: bool, second_factor: str | None = Non
     # Rotate the session id to defeat fixation — anything an anonymous
     # attacker planted before auth is discarded here.
     session.clear()
-    login_user(user, remember=remember)
+    # Not Flask-Login's `remember=True`: its cookie carries a bare user id, which
+    # no session revocation can reach. A permanent session does the same job and
+    # keeps the revocable session key inside it.
+    login_user(user)
+    session.permanent = bool(remember)
     key = create_session(user)
     set_current_key(key)
     changes = {"second_factor": second_factor} if second_factor else None
@@ -123,7 +129,7 @@ def totp_challenge():
         return redirect(url_for("auth.login"))
 
     user = User.query.filter_by(id=user_id, deleted_at=None).first()
-    if user is None or not user.is_totp_enabled:
+    if user is None or not user.is_totp_enabled or not user.can_sign_in:
         # Stale pending state — clear and bounce back to login.
         _clear_pending_2fa()
         return redirect(url_for("auth.login"))
@@ -173,8 +179,7 @@ def _clear_pending_2fa() -> None:
 
 @auth_bp.route("/2fa/cancel", methods=["POST", "GET"])
 def totp_cancel():
-    session.pop(PENDING_2FA_KEY, None)
-    session.pop(PENDING_2FA_REMEMBER_KEY, None)
+    _clear_pending_2fa()
     return redirect(url_for("auth.login"))
 
 
@@ -288,14 +293,27 @@ def current_app_is_debug() -> bool:
     return bool(current_app.debug)
 
 
+_OAUTH_PROVIDERS = ("google", "microsoft")
+
+
+def _oauth_client(provider: str):
+    """The configured client, or None.
+
+    `provider` comes from the URL, and a bare getattr would also hand back
+    authlib's own attributes: /auth/oauth/register resolved to a method and
+    answered 500.
+    """
+    from app.extensions import oauth as _oauth
+
+    return getattr(_oauth, provider, None) if provider in _OAUTH_PROVIDERS else None
+
+
 @auth_bp.route("/oauth/<provider>")
 def oauth_redirect(provider: str):
     """Login için OAuth yönlendirmesi."""
     from flask import session
 
-    from app.extensions import oauth as _oauth
-
-    client = getattr(_oauth, provider, None)
+    client = _oauth_client(provider)
     if client is None:
         flash(_("Unknown OAuth provider."), "danger")
         return redirect(url_for("auth.login"))
@@ -310,9 +328,7 @@ def oauth_link_redirect(provider: str):
     """Giriş yapmış kullanıcı için OAuth hesabı bağlama yönlendirmesi."""
     from flask import session
 
-    from app.extensions import oauth as _oauth
-
-    client = getattr(_oauth, provider, None)
+    client = _oauth_client(provider)
     if client is None:
         flash(_("Unknown OAuth provider."), "danger")
         return redirect(url_for("settings.profile", tab="oauth"))
@@ -326,19 +342,30 @@ def oauth_link_redirect(provider: str):
 def oauth_callback(provider: str):
     from flask import session
 
-    from app.extensions import oauth as _oauth
-
-    client = getattr(_oauth, provider, None)
+    client = _oauth_client(provider)
     if client is None:
         flash(_("Unknown OAuth provider."), "danger")
         return redirect(url_for("auth.login"))
 
-    token = client.authorize_access_token()
-    userinfo = client.userinfo(token=token)
-
     # ── Link modu: giriş yapmış kullanıcı yeni hesap bağlıyor ──
     mode = session.pop("_oauth_mode", None)
     link_user_id = session.pop("_oauth_link_user_id", None)
+
+    try:
+        token = client.authorize_access_token()
+        userinfo = client.userinfo(token=token)
+    except (AuthlibBaseError, RequestException):
+        # Pressing "Cancel" at the provider lands here, as does a stale state
+        # or the provider being unreachable. None of them is a server error.
+        logger.warning("oauth_callback_failed", provider=provider, exc_info=True)
+        userinfo = {}
+    if not userinfo.get("sub"):
+        # Without a subject there is no identity; storing "" would make every
+        # such account the same one.
+        flash(_("OAuth login failed or registration disabled."), "danger")
+        if current_user.is_authenticated:
+            return redirect(url_for("settings.profile", tab="oauth"))
+        return redirect(url_for("auth.login"))
 
     if mode == "link" and link_user_id and current_user.is_authenticated:
         _handle_oauth_link(
@@ -363,7 +390,7 @@ def oauth_callback(provider: str):
         # auto-link/register. Absent claim → treated as unverified.
         email_verified=bool(userinfo.get("email_verified", False)),
     )
-    if user is None:
+    if user is None or not user.can_sign_in:
         flash(_("OAuth login failed or registration disabled."), "danger")
         return redirect(url_for("auth.login"))
 

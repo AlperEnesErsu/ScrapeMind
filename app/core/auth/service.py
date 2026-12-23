@@ -41,7 +41,11 @@ def register_user(
 
 
 def make_password_reset_token(user: User) -> str:
-    return _serializer().dumps({"uid": user.id, "email": user.email})
+    return _serializer().dumps(
+        # `ver` makes the link single-use: a completed reset (or any other
+        # credential change) bumps token_version, and the link stops matching.
+        {"uid": user.id, "email": user.email, "ver": user.token_version or 0}
+    )
 
 
 def verify_password_reset_token(token: str) -> User | None:
@@ -55,14 +59,19 @@ def verify_password_reset_token(token: str) -> User | None:
     # Email rotated since token issued → invalidate
     if user.email != data.get("email"):
         return None
+    if data.get("ver") != (user.token_version or 0):
+        return None
     return user
 
 
 def reset_password(user: User, new_password: str) -> None:
     user.password_hash = LocalAuthStrategy.hash_password(new_password)
     user.failed_login_count = 0
-    user.is_locked = False
-    user.locked_until = None
+    # Lift the timed brute-force lock, which the reset answers. An admin's lock
+    # has no end time and is not the user's to undo.
+    if user.locked_until is not None:
+        user.is_locked = False
+        user.locked_until = None
     # Same reasoning as the session kill below: outstanding API tokens are
     # another way back in, so a reset must retire them too.
     user.bump_token_version()

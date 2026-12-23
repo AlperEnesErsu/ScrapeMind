@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -93,6 +94,12 @@ class BaseConfig:
     # next to SESSION_COOKIE_SECURE, so the two cannot drift apart.
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
+
+    # "Remember me" makes the session cookie itself last this long (sliding:
+    # renewed on every request) instead of issuing Flask-Login's remember
+    # cookie. That cookie holds only a user id, so nothing could revoke it --
+    # see `_register_session_guard`.
+    PERMANENT_SESSION_LIFETIME = timedelta(days=31)
 
     # `RATELIMIT_STORAGE_URI`, not `..._URL`. Flask-Limiter renamed the key and
     # reads only the URI spelling -- so the old one sat in this file being set,

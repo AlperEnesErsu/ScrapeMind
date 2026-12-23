@@ -44,10 +44,13 @@ def update_user(
             return False, err
     user.full_name = full_name.strip()
     user.email = email
+    deactivated = user.is_active and not is_active
     user.is_active = is_active
     user.is_superuser = is_superuser
     user.avatar_url = (avatar_url or "").strip() or None
     db.session.commit()
+    if deactivated:
+        _sign_out_everywhere(user)
     return True, None
 
 
@@ -66,7 +69,7 @@ def set_user_roles(user: User, role_ids: list[int]) -> None:
 def lock_user(user: User) -> None:
     user.is_locked = True
     user.locked_until = None  # indefinite lock until admin unlocks
-    db.session.commit()
+    _sign_out_everywhere(user)
 
 
 def unlock_user(user: User) -> None:
@@ -79,4 +82,17 @@ def unlock_user(user: User) -> None:
 def soft_delete_user(user: User) -> None:
     user.deleted_at = datetime.now(UTC)
     user.is_active = False
+    _sign_out_everywhere(user)
+
+
+def _sign_out_everywhere(user: User) -> None:
+    """Commit, and end every web session and API token the user holds.
+
+    A lock only stops the next login; whoever is already signed in would keep
+    working until their session ended on its own.
+    """
+    from app.core.sessions.service import delete_all_sessions
+
+    user.bump_token_version()
     db.session.commit()
+    delete_all_sessions(user)

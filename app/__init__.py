@@ -424,6 +424,14 @@ def _init_logging(app: Flask) -> None:
 def _register_session_guard(app: Flask) -> None:
     """Her istekte session key geçerliliğini kontrol eder."""
 
+    from flask import g, redirect, url_for
+    from flask_login import user_loaded_from_cookie
+
+    # weak=False: nothing else holds a reference to this function.
+    @user_loaded_from_cookie.connect_via(app, weak=False)
+    def _note_remember_cookie(_sender, **_extra):
+        g.restored_from_remember_cookie = True
+
     @app.before_request
     def _check_session():
         from flask_login import current_user, logout_user
@@ -434,14 +442,18 @@ def _register_session_guard(app: Flask) -> None:
 
         key = get_current_key()
         if key is None:
-            # Eski oturum (session tracking öncesi) — geçerli say, key üret
+            # Flask-Login's remember cookies hold only a user id, so they
+            # outlived password resets, "sign out" and admin locks. They are no
+            # longer issued; refuse the ones still in browsers (logout_user
+            # also clears the cookie).
+            if g.get("restored_from_remember_cookie"):
+                logout_user()
+                return redirect(url_for("auth.login"))
             return
         record = touch_session(key, expected_user_id=current_user.id)
         if record is None:
             # Oturum revoke edilmiş
             logout_user()
-            from flask import redirect, url_for
-
             return redirect(url_for("auth.login"))
 
 
