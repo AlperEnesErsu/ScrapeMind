@@ -50,6 +50,16 @@ def purge_audit_logs() -> dict:
     return {"deleted": deleted}
 
 
+@celery_app.task(name="core.purge_notifications")
+def purge_notifications() -> dict:
+    """Nightly retention sweep — drop notifications older than
+    NOTIFICATION_RETENTION_DAYS (0 disables)."""
+    from app.core.notification_retention import purge_expired
+
+    deleted = purge_expired()
+    return {"deleted": deleted}
+
+
 @celery_app.task(name="core.send_password_reset")
 def send_password_reset_email(user_id: int, reset_url: str) -> bool:
     """Deliver a reset link outside the request that asked for it.

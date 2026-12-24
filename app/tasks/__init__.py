@@ -70,6 +70,7 @@ TASK_ROUTES = {
     # pool, and that's exactly the shape this work has.
     "core.purge_audit_logs": {"queue": "io"},
     "core.purge_revoked_tokens": {"queue": "io"},
+    "core.purge_notifications": {"queue": "io"},
     # A reset email is one SMTP round-trip, queued so /auth/forgot answers
     # known and unknown addresses in the same time.
     "core.send_password_reset": {"queue": "io"},

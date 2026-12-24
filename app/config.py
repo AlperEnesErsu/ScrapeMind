@@ -235,6 +235,9 @@ class BaseConfig:
     # Audit log retention — rows older than this many days are purged by the
     # nightly `core.purge_audit_logs` task. 0 disables purging (keep forever).
     AUDIT_RETENTION_DAYS = int(os.getenv("AUDIT_RETENTION_DAYS", "180"))
+    # In-app notifications, read or not, purged by `core.purge_notifications`.
+    # 0 disables purging (keep forever), same contract as AUDIT_RETENTION_DAYS.
+    NOTIFICATION_RETENTION_DAYS = int(os.getenv("NOTIFICATION_RETENTION_DAYS", "180"))
 
     # ---- Scanning: history, fan-out, feed fetching -------------------------
     # ScanRun rows older than this are purged by `scrape.purge_scan_runs`.
