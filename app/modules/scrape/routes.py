@@ -60,6 +60,7 @@ def _register_orcid_hook(state):
 # patching a name on this module still works. Keep these imports at the bottom
 # (circular import).
 # ----------------------------------------------------------------------------
+from app.modules.scrape import quick_search  # noqa: E402
 from app.modules.scrape.views.authors import (  # noqa: E402, F401
     _owned_group_or_none,
     _render_authors_tab,
@@ -171,8 +172,9 @@ from app.modules.scrape.views.subscriptions import (  # noqa: E402, F401
     submit_page_toggle,
 )
 
-# Side-effect: registers the "AI Settings" profile tab and the deployment-level
-# source toggles. Runs when this module is imported (app/__init__.py imports
-# scrape_bp from here at startup).
+# Side-effect: registers the "AI Settings" profile tab, the deployment-level
+# source toggles and the topbar search results. Runs when this module is
+# imported (app/__init__.py imports scrape_bp from here at startup).
 _register_tabs()
 _register_system_toggles()
+quick_search.register()

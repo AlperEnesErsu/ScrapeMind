@@ -9,37 +9,16 @@
   {% endif %}
 {% endmacro %}
 {% if not q %}
-{% elif not users and not roles and not menu_items and not papers and not keywords %}
+{% elif not users and not roles and not menu_items and not sections %}
   <div class="dropdown-menu show small p-0 shadow search-menu-empty">
     <div class="p-2"><span class="text-muted">{{ _('No matches in your library.') if search_page_url else _('No matches.') }}</span></div>
     {{ search_page_row() }}
   </div>
 {% else %}
 <div class="dropdown-menu show p-0 shadow search-menu">
-  {% if papers %}
-    <h6 class="dropdown-header py-1 small text-uppercase bg-body-tertiary fw-bold">{{ _('Publications') }}</h6>
-    {% for p in papers %}
-      <a class="dropdown-item small py-1 px-3 d-flex flex-column text-wrap"
-         href="{{ url_for('scrape.detail', user_paper_id=p.id) }}">
-        <span class="fw-semibold text-truncate search-menu__title">
-          <i class="bi bi-file-earmark-text me-1 text-primary"></i>{{ p.paper.title }}
-        </span>
-        <span class="text-muted fs-2xs">
-          {{ p.paper.source }} · {{ p.matched_keyword or 'Paper' }}
-        </span>
-      </a>
-    {% endfor %}
-  {% endif %}
-
-  {% if keywords %}
-    <h6 class="dropdown-header py-1 small text-uppercase bg-body-tertiary fw-bold">{{ _('Topics') }}</h6>
-    {% for k in keywords %}
-      <a class="dropdown-item small py-1 px-3"
-         href="{{ url_for('scrape.feed', q=k.value) }}">
-        <i class="bi bi-hash me-1 text-info"></i>{{ k.value }}
-      </a>
-    {% endfor %}
-  {% endif %}
+  {% for section in sections %}
+    {% with results = section.results %}{% include section.template %}{% endwith %}
+  {% endfor %}
 
   {% if users %}
     <h6 class="dropdown-header py-1 small text-uppercase bg-body-tertiary fw-bold">{{ _('Users') }}</h6>
