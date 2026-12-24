@@ -39,6 +39,12 @@
         hx-confirm="{{ _('Generate new recovery codes? Old codes will stop working.') }}"
         class="mb-4">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="small text-muted">{{ _('Enter your current authenticator code or a recovery code to confirm.') }}</p>
+    <div class="mb-2">
+      {{ verify_form.code(id='recovery-regen-code', class='form-control', autocomplete='one-time-code',
+                          placeholder=_('6-digit code or recovery code'),
+                          **{'aria-label': _('Authenticator Code')}) }}
+    </div>
     <button type="submit" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Regenerate recovery codes') }}
     </button>
@@ -52,7 +58,9 @@
         hx-target="#tab-content" hx-swap="innerHTML" novalidate>
     {{ verify_form.hidden_tag() }}
     <div class="mb-2">
-      {{ verify_form.code(class='form-control', placeholder=_('6-digit code or recovery code')) }}
+      {{ verify_form.code(class='form-control', autocomplete='one-time-code',
+                          placeholder=_('6-digit code or recovery code'),
+                          **{'aria-label': _('Authenticator Code')}) }}
     </div>
     <button type="submit" class="btn btn-sm btn-outline-danger">
       <i class="bi bi-shield-x me-1"></i>{{ _('Disable 2FA') }}
