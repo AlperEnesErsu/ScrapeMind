@@ -8,6 +8,7 @@ from sqlalchemy import nulls_last
 from app.api.v1 import api_v1_bp
 from app.api.v1.decorators import jwt_required
 from app.api.v1.errors import error_response
+from app.api.v1.payload import read_payload
 from app.api.v1.serializers import paper_to_dict, user_paper_to_dict, user_to_dict
 from app.modules.scrape.models import Paper, UserPaper
 
@@ -113,7 +114,7 @@ def list_collections():
 def create_api_collection():
     from app.modules.scrape.collections_service import create_collection
 
-    payload = request.get_json(silent=True) or {}
+    payload = read_payload()
     name = payload.get("name", "")
     description = payload.get("description", "")
     coll, err = create_collection(g.api_user, name, description)
@@ -154,7 +155,7 @@ def list_api_feeds():
 def add_api_feed():
     from app.modules.scrape.service import add_user_feed
 
-    payload = request.get_json(silent=True) or {}
+    payload = read_payload()
     url = payload.get("url", "")
     label = payload.get("label", "")
     feed, err = add_user_feed(g.api_user, url, label)

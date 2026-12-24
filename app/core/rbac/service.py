@@ -118,6 +118,22 @@ def list_permissions_by_module() -> dict[str, list[Permission]]:
     return dict(grouped)
 
 
+def role_name_taken(name: str, *, except_id: int | None = None) -> bool:
+    """Whether a live role holds `name`. A deleted one gives it up here.
+
+    `roles.name` is unique across deleted rows as well, so without this a
+    deleted role blocked its name for good, as a 500 rather than a message.
+    """
+    holder = Role.query.filter(Role.name == name.strip(), Role.id != (except_id or 0)).first()
+    if holder is None:
+        return False
+    if holder.deleted_at is None:
+        return True
+    holder.name = f"{holder.name[:40]}~deleted-{holder.id}"
+    db.session.flush()
+    return False
+
+
 def create_role(name: str, description: str | None, permission_ids: list[int]) -> Role:
     role = Role(name=name.strip(), description=(description or "").strip() or None)
     role.permissions = (

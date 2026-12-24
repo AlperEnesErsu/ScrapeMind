@@ -2510,6 +2510,10 @@ msgstr "Koleksiyon adı çok uzun."
 msgid "A collection with that name already exists."
 msgstr "Bu isimde bir koleksiyon zaten var."
 
+#: app/core/rbac/routes.py
+msgid "A role with that name already exists."
+msgstr "Bu adla bir rol zaten var."
+
 msgid "New collection"
 msgstr "Yeni koleksiyon"
 

@@ -11,6 +11,7 @@ from app.core.rbac.service import (
     list_permissions_by_module,
     list_roles,
     permission_codes,
+    role_name_taken,
     role_permission_codes,
     soft_delete_role,
     ungrantable_codes,
@@ -57,8 +58,11 @@ def role_new():
     form = RoleForm()
     grouped_perms = list_permissions_by_module()
     if form.validate_on_submit():
-        perm_ids = [int(pid) for pid in request.form.getlist("permission_ids")]
+        perm_ids = request.form.getlist("permission_ids", type=int)
         if _refuse_ungrantable(permission_codes(perm_ids)):
+            return redirect(url_for("rbac.role_list"))
+        if role_name_taken(form.name.data):
+            flash(_("A role with that name already exists."), "danger")
             return redirect(url_for("rbac.role_list"))
         role = create_role(form.name.data, form.description.data, perm_ids)
         log_action(
@@ -89,12 +93,15 @@ def role_edit(role_id: int):
     grouped_perms = list_permissions_by_module()
     selected_perm_ids = {p.id for p in role.permissions}
     if form.validate_on_submit():
-        perm_ids = [int(pid) for pid in request.form.getlist("permission_ids")]
+        perm_ids = request.form.getlist("permission_ids", type=int)
         # Both directions count: removing a permission from a role demotes
         # everyone holding it, which is as much the delegate's to decide as
         # adding one.
         changed = permission_codes(set(perm_ids) ^ selected_perm_ids)
         if _refuse_ungrantable(changed):
+            return redirect(url_for("rbac.role_edit", role_id=role.id))
+        if role_name_taken(form.name.data, except_id=role.id):
+            flash(_("A role with that name already exists."), "danger")
             return redirect(url_for("rbac.role_edit", role_id=role.id))
         update_role(role, form.name.data, form.description.data, perm_ids)
         log_action(
