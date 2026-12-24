@@ -4892,6 +4892,15 @@ msgstr "ve %(count)d tane daha"
 msgid "Your session ended during ORCID sign-in. Please try again."
 msgstr "ORCID girişi sırasında oturumun sona erdi. Lütfen tekrar dene."
 
+msgid "Manual scan"
+msgstr "Manuel tarama"
+
+msgid "Automatic scan"
+msgstr "Otomatik tarama"
+
+msgid "Manual patent scan"
+msgstr "Manuel patent taraması"
+
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
 

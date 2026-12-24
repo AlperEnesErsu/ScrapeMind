@@ -110,6 +110,28 @@ def test_scan_runs_become_events_with_kind_specific_titles(db, tl_user):
     assert events[0].when == NOW - timedelta(minutes=10) + timedelta(seconds=30)
 
 
+def test_scan_titles_follow_the_reader_language(app, db, tl_user):
+    """They were hard-coded Turkish, so the English interface showed Turkish."""
+    from flask_babel import force_locale
+
+    _run(db, tl_user, "scrape", "manual", 10)
+    _run(db, tl_user, "scrape", "auto", 20)
+    _run(db, tl_user, "patents", "manual", 30)
+    _run(db, tl_user, "patents", "auto", 40)
+    _run(db, tl_user, "authors", "auto", 50)
+
+    with app.test_request_context(), force_locale("en"):
+        titles = [e.title for e in build_timeline(tl_user)]
+
+    assert titles == [
+        "Manual scan",
+        "Automatic scan",
+        "Manual patent scan",
+        "Patent scan",
+        "Followed authors",
+    ]
+
+
 def test_paper_events_notes_favorites_dismissals_and_keywords(db, tl_user):
     liked = link_user_paper(tl_user, _paper("t1", "Liked paper"), matched_keyword="quantum")[0]
     hidden = link_user_paper(tl_user, _paper("t2", "Hidden paper"), matched_keyword="noise")[0]
