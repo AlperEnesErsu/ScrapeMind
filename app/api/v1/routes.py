@@ -91,9 +91,11 @@ def my_papers():
 @api_v1_bp.route("/me/collections", methods=["GET"])
 @jwt_required
 def list_collections():
+    from app.modules.scrape.collections_service import paper_counts
     from app.modules.scrape.models import Collection
 
     colls = Collection.query.filter_by(user_id=g.api_user.id, deleted_at=None).all()
+    counts = paper_counts(g.api_user)
     return {
         "data": [
             {
@@ -102,7 +104,7 @@ def list_collections():
                 "description": c.description,
                 "is_public": c.is_public,
                 "share_token": c.share_token,
-                "paper_count": len(c.papers),
+                "paper_count": counts.get(c.id, 0),
             }
             for c in colls
         ]

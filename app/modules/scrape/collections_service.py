@@ -19,25 +19,44 @@ def list_collections(user: User) -> list[Collection]:
     )
 
 
+def paper_counts(user: User) -> dict[int, int]:
+    """Papers per collection id; an empty collection has no entry.
+
+    `len(coll.papers)` loaded every paper, abstracts included, to show a number.
+    """
+    rows = (
+        db.session.query(collection_papers.c.collection_id, db.func.count())
+        .join(Collection, Collection.id == collection_papers.c.collection_id)
+        .filter(Collection.user_id == user.id)
+        .group_by(collection_papers.c.collection_id)
+        .all()
+    )
+    return {collection_id: count for collection_id, count in rows}
+
+
 def get_collection(user: User, collection_id: int) -> Collection | None:
     """A collection owned by this user, or None (miss or someone else's)."""
     return Collection.query.filter_by(id=collection_id, user_id=user.id, deleted_at=None).first()
 
 
 def list_papers_for_display(coll: Collection) -> list[UserPaper]:
-    """`coll.papers`, but with `Paper.video_summary` eager-loaded for
+    """`coll.papers`, but with the relations a card reads eager-loaded for
     scrape/_paper_card.html — the plain `Collection.papers` relationship
     (lazy="select") would otherwise fire one extra SELECT per row the
     template renders (N+1) checking `r.paper.video_summary`. Collections are
     user-curated folders, so this is a re-query rather than reusing the
     relationship's own lazy load, but it's still a single extra query, not
     one per paper."""
-    from sqlalchemy.orm import joinedload
+    from sqlalchemy.orm import joinedload, selectinload
 
     return (
         UserPaper.query.join(collection_papers, collection_papers.c.user_paper_id == UserPaper.id)
         .filter(collection_papers.c.collection_id == coll.id)
-        .options(joinedload(UserPaper.paper).joinedload(Paper.video_summary))
+        .options(
+            selectinload(UserPaper.notes),
+            joinedload(UserPaper.paper).joinedload(Paper.video_summary),
+            joinedload(UserPaper.paper).joinedload(Paper.journal),
+        )
         .order_by(db.desc(UserPaper.created_at))
         .all()
     )
