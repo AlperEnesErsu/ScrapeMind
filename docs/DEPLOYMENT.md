@@ -37,13 +37,13 @@ cd ScrapeMind
 cp .env.prod.example .env.prod
 python3 -c "import secrets; print(secrets.token_hex(32))"   # → SECRET_KEY
 python3 -c "import secrets; print(secrets.token_hex(32))"   # → JWT_SECRET_KEY
-# edit .env.prod: keys above, POSTGRES_PASSWORD, MAIL_*, …
+# edit .env.prod: keys above, APP_BASE_URL, POSTGRES_PASSWORD, MAIL_*, …
 
 # 2. Build + start everything
 docker compose -f docker/docker-compose.prod.yml --env-file .env.prod up -d --build
 
 # 3. Watch first boot — migrations run before gunicorn starts
-docker compose -f docker/docker-compose.prod.yml logs -f web
+docker compose -f docker/docker-compose.prod.yml --env-file .env.prod logs -f web
 ```
 
 **Startup order is load-bearing**: the web container's entrypoint runs
@@ -59,7 +59,7 @@ serving forgeable sessions.
 ### Seed the first admin
 
 ```bash
-docker compose -f docker/docker-compose.prod.yml exec web python scripts/seed.py
+docker compose -f docker/docker-compose.prod.yml --env-file .env.prod exec web python scripts/seed.py
 ```
 
 Then log in and immediately change the seeded password (Profile → Password —
@@ -104,7 +104,7 @@ travel over the TLS side.
 - `GET /api/v1/health` → `{"status": "ok"}` — unauthenticated, no external
   calls. The compose healthcheck polls it every 30 s; point your uptime
   monitor at `https://your-domain/api/v1/health` too.
-- `docker compose -f docker/docker-compose.prod.yml ps` shows per-service
+- `docker compose -f docker/docker-compose.prod.yml --env-file .env.prod ps` shows per-service
   health. Celery liveness is visible in-app at `/admin/tasks` (a heartbeat
   task runs every minute).
 - Logs are JSON in production (structlog) — `docker compose … logs` pipes
@@ -141,6 +141,14 @@ Roll back = check out the previous tag and run the same command. Migrations
 are written to be additive; verify a migration's `downgrade()` before relying
 on it in anger.
 
+### Moving off the `postgres:17-alpine` image
+
+The compose file used to name `postgres:17-alpine`, which has no pgvector, so
+the migrations could not finish on it. If a volume from that image holds data,
+dump it with the old image, remove the `pg_data` volume, start the new image and
+restore. Do not attach the old volume to the new image: Alpine and Debian sort
+text differently, which silently corrupts existing text indexes.
+
 ## 6. Backups
 
 The only irreplaceable state is **Postgres** and the **uploads volume**
@@ -149,6 +157,7 @@ The only irreplaceable state is **Postgres** and the **uploads volume**
 ```bash
 # /etc/cron.d/scrapemind-backup  (03:00 daily, keep 14 days)
 0 3 * * * root docker compose -f /opt/ScrapeMind/docker/docker-compose.prod.yml \
+  --env-file /opt/ScrapeMind/.env.prod \
   exec -T db pg_dump -U scrapemind scrapemind | gzip \
   > /var/backups/scrapemind-$(date +\%F).sql.gz \
   && find /var/backups -name 'scrapemind-*.sql.gz' -mtime +14 -delete
@@ -181,6 +190,7 @@ what makes rotation the right response to a suspected leak.
       counts per gunicorn worker. Production refuses to start on it, so this is
       self-enforcing; it is on the list so the failure is expected rather than
       alarming
+- [ ] `APP_BASE_URL` is the public https address — email links are built from it
 - [ ] Mail configured and a password-reset email actually received
 - [ ] TLS certificate issued and auto-renewal timer active (`systemctl list-timers | grep certbot`)
 - [ ] Backup cron installed and a restore **tested once**
