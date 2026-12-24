@@ -84,6 +84,18 @@ def _register_tabs():
     register_profile_tab("interests", "bi-tags", "Research Interests", _interests_ctx)
 
 
+def _user_panel_ctx(user):
+    return {"identifiers": list_user_identifiers(user), "keywords": list_user_keywords(user)}
+
+
+def _register_user_panel():
+    """Show the academic profile on the admin's user page. Read-only there:
+    only the user edits it."""
+    from app.core.users.panel_registry import register_user_panel
+
+    register_user_panel("academic", "academic/_user_panel.html", _user_panel_ctx)
+
+
 # ------------------------------------------------------------------ #
 # Email doğrulama (core/auth'dan taşındı)
 # ------------------------------------------------------------------ #

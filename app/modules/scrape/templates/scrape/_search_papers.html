@@ -1,0 +1,12 @@
+<h6 class="dropdown-header py-1 small text-uppercase bg-body-tertiary fw-bold">{{ _('Publications') }}</h6>
+{% for p in results %}
+  <a class="dropdown-item small py-1 px-3 d-flex flex-column text-wrap"
+     href="{{ url_for('scrape.detail', user_paper_id=p.id) }}">
+    <span class="fw-semibold text-truncate search-menu__title">
+      <i class="bi bi-file-earmark-text me-1 text-primary"></i>{{ p.paper.title }}
+    </span>
+    <span class="text-muted fs-2xs">
+      {{ p.paper.source }} · {{ p.matched_keyword or 'Paper' }}
+    </span>
+  </a>
+{% endfor %}

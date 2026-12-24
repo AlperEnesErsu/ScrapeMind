@@ -7,6 +7,7 @@ from app.core.auth.decorators import permission_required
 from app.core.models.role import Role
 from app.core.rbac.service import role_permission_codes, ungrantable_codes
 from app.core.users.forms import UserEditForm
+from app.core.users.panel_registry import user_panels
 from app.core.users.service import (
     get_user,
     list_users,
@@ -174,20 +175,13 @@ def user_edit(user_id: int):
             flash(_("User updated."), "success")
             return redirect(url_for("users.user_list"))
 
-    # Academic profile (read-only here — only the user themselves can edit)
-    from app.modules.academic.service import list_user_identifiers, list_user_keywords
-
-    identifiers = list_user_identifiers(user)
-    keywords = list_user_keywords(user)
-
     return render_template(
         "users/edit.html",
         form=form,
         user=user,
         all_roles=all_roles,
         selected_role_ids=selected_role_ids,
-        identifiers=identifiers,
-        keywords=keywords,
+        panels=user_panels(user),
     )
 
 

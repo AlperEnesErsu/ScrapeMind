@@ -1,0 +1,7 @@
+<h6 class="dropdown-header py-1 small text-uppercase bg-body-tertiary fw-bold">{{ _('Topics') }}</h6>
+{% for k in results %}
+  <a class="dropdown-item small py-1 px-3"
+     href="{{ url_for('scrape.feed', q=k.value) }}">
+    <i class="bi bi-hash me-1 text-info"></i>{{ k.value }}
+  </a>
+{% endfor %}
