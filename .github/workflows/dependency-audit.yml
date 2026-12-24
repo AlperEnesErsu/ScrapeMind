@@ -46,4 +46,10 @@ jobs:
         # Exits non-zero on any known vulnerability. To accept one knowingly,
         # add `--ignore-vuln <ID>` here with the reason beside it, as E4 did
         # for PYSEC-2026-2275 -- never by dropping the step.
-        run: pip-audit -r requirements.txt --progress-spinner off --desc on
+        # CVE-2026-137940 (pillow): no fixed release exists as of 2026-12-24. The
+        # crash needs ImageMath's integer divide or modulo, which this app never
+        # calls; tests/core/test_audit_exceptions.py fails if that changes. Remove
+        # both once a fixed Pillow is out.
+        run: >-
+          pip-audit -r requirements.txt --progress-spinner off --desc on
+          --ignore-vuln CVE-2026-137940
