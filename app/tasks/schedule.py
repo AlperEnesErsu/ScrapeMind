@@ -149,6 +149,11 @@ BEAT_SCHEDULE = {
         "task": "scrape.purge_scan_runs",
         "schedule": crontab(hour=4, minute=30),
     },
+    # Notification retention sweep — same contract as the audit purge.
+    "notifications-purge-nightly": {
+        "task": "core.purge_notifications",
+        "schedule": crontab(hour=4, minute=35),
+    },
     # LLM daily/weekly briefing — after the nightly scrape + purge sweeps so
     # the digest summarises a settled feed. 07:00 local: "ready before the
     # morning coffee", which is what the old (mistakenly UTC-labelled) 04:00
