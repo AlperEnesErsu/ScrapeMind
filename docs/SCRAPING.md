@@ -396,12 +396,20 @@ bu tabloyu okur.
 kullanıcıya "sıradaki tarama 03:27" diyoruz ve bunun doğru olması gerekiyor.
 
 Worker ayrımı ([docker-compose.yml](../docker/docker-compose.yml)):
-- `worker` — `-Q celery,scrape,llm -c 4`, prefork. `celery` kuyruğu listede **kalmalı**:
+- `worker` — `-Q celery,scrape,llm,ai -c 4`, prefork. `celery` kuyruğu listede **kalmalı**:
   varsayılan kuyruk odur, `TASK_ROUTES`'ta adı geçmeyen her task oradan tüketilir.
 - `worker-io` — `-Q io -P threads -c 16`. Besleme çekmek saf ağ beklemesi; hem `requests`
   hem `psycopg2` beklerken GIL'i bırakır, 16 thread 16 yavaş beslemeyi tek proseste
   bindirir. (gevent değil: psycopg2 C eklentisi hub'ı bloklar.)
 - `beat` — **tek replika**. Zamanlama yerel dosyada, ikinci beat her şeyi çift tetikler.
+
+`ai` kuyruğu, birinin ekranda beklediği işler içindir (`ai.run_job`): analiz, çeviri,
+video özeti, sohbet, istem okuma, yenilik değerlendirmesi. `llm`'den ayrı, çünkü gece
+kuyruğa giren özetler bekleyen kullanıcının önüne geçmemeli. Kuyruk ayrı olsa da slotlar
+ortak: worker'ın bütün slotları uzun taramalarla doluysa iş yine bekler. Durum `ai_jobs`
+tablosunda; sayfa onu yoklar, yenilenince kaldığı yerden sürer. **Worker çalışmıyorsa bu
+özellikler sonuç vermez**, sayfa bunu yazar. Kullanıcı başına saatlik sınır
+`AI_JOBS_PER_HOUR` (0 = sınırsız). Mantık: `app/modules/scrape/ai_jobs.py`.
 
 ---
 

@@ -5,6 +5,7 @@
                                    + personal relevance cards
 #}
 <div id="ai-analysis-panel">
+  {% include 'scrape/_ai_job_notice.html' %}
   {% if not ai_enabled %}
     {% include 'scrape/_ai_disabled.html' %}
   {% elif analysis %}

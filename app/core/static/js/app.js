@@ -232,6 +232,8 @@ document.body.addEventListener('htmx:responseError', function(evt) {
     showToast(msg('forbidden', 'Buna izniniz yok.'), 'error');
   } else if (status === 413) {
     showToast(msg('too-large', 'Yüklenen dosya çok büyük.'), 'warning');
+  } else if (status === 429) {
+    showToast(msg('too-many', 'Çok fazla istek gönderildi. Biraz sonra tekrar deneyin.'), 'warning');
   } else {
     showToast(msg('error', 'Bir şeyler ters gitti. Tekrar deneyin.'), 'error');
   }

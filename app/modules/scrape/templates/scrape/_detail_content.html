@@ -38,12 +38,10 @@
       {% if mode == 'original' %}
         {% include 'scrape/_mode_original.html' %}
       {% elif mode == 'tr' %}
-        {% include 'scrape/_ai_translation.html' %}
+        {{ ai_panels.translation | safe }}
       {% elif mode == 'ai' %}
-        {% include 'scrape/_ai_analysis.html' %}
-        {% if r.paper.kind == 'video' %}
-          {% include 'scrape/_video_summary.html' %}
-        {% endif %}
+        {{ ai_panels.analysis | safe }}
+        {{ ai_panels.video_summary | safe }}
       {% elif mode == 'chat' %}
         {% include 'scrape/_paper_chat.html' %}
       {% elif mode == 'graph' %}

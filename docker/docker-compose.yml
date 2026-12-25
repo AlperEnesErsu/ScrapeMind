@@ -75,7 +75,7 @@ services:
     entrypoint: []
     command: >
       celery -A app.tasks worker
-      -Q celery,scrape,llm -c 4
+      -Q celery,scrape,llm,ai -c 4
       --max-tasks-per-child=200 --loglevel=info
     depends_on:
       db:
