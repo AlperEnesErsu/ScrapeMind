@@ -330,12 +330,15 @@ def citation_graph(user_paper_id: int):
 @scrape_bp.route("/<int:user_paper_id>/citation-graph/add", methods=["POST"])
 @login_required
 def add_citation_paper(user_paper_id: int):
-    """Add a paper found in the citation graph into user's library."""
-    from datetime import UTC, datetime
+    """Add a paper found in the citation graph into user's library.
 
-    from app.modules.scrape.doi import normalize_doi
+    The browser sends only the node's id; the record comes from the graph the
+    server fetched. `papers` is shared between users, so a title, DOI or link
+    taken from the request would be served to everyone whose scan later
+    matches the same DOI.
+    """
+    from app.modules.scrape.citation_service import graph_node_payload
     from app.modules.scrape.service import link_user_paper, upsert_paper
-    from app.modules.scrape.sources.payload import PaperPayload
 
     link = get_user_paper(current_user, user_paper_id)
     if link is None:
@@ -343,45 +346,10 @@ def add_citation_paper(user_paper_id: int):
 
     body = request.get_json(silent=True)
     data = body if isinstance(body, dict) else request.form
-    title = str(data.get("title") or "").strip()
-    if not title:
-        return jsonify({"status": "error", "message": "Title is required"}), 400
-
-    raw_doi = data.get("doi")
-    norm_doi = normalize_doi(raw_doi) if raw_doi else None
-
-    raw_year = data.get("year")
-    pub_date = None
-    if raw_year:
-        try:
-            pub_date = datetime(int(raw_year), 1, 1, tzinfo=UTC)
-        except (ValueError, TypeError):
-            pass
-
-    authors_val = data.get("authors")
-    if isinstance(authors_val, str):
-        authors = [a.strip() for a in authors_val.split(",") if a.strip()]
-    elif isinstance(authors_val, list):
-        authors = [str(a).strip() for a in authors_val if str(a).strip()]
-    else:
-        authors = []
-
-    ext_id = data.get("id") or norm_doi or f"cit_{abs(hash(title)) % 10000000}"
-    url = data.get("url") or (f"https://doi.org/{norm_doi}" if norm_doi else None)
-
-    payload = PaperPayload(
-        source="openalex",
-        external_id=str(ext_id),
-        title=title,
-        abstract=None,
-        authors=authors,
-        url=url,
-        pdf_url=None,
-        published_at=pub_date,
-        categories=[venue] if (venue := data.get("venue")) else [],
-        kind="paper",
-        doi=norm_doi,
-    )
+    payload = graph_node_payload(link.paper, data.get("id"))
+    if payload is None:
+        # No message: the page falls back to its own translated one.
+        return jsonify({"status": "error"}), 404
 
     paper = upsert_paper(payload)
     new_link, created = link_user_paper(current_user, paper, matched_keyword="citation_graph")

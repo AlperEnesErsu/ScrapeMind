@@ -72,6 +72,17 @@ def _is_empty(value: object) -> bool:
 _REFRESHABLE_FIELDS = ("cited_by_count",)
 
 
+#: Columns the templates put into an `href`.
+_LINK_FIELDS = ("url", "pdf_url", "oa_url")
+
+
+def _web_link(value: str | None) -> str | None:
+    """`value` if it is an http(s) link, else None. Links come from feeds, web
+    pages and remote APIs, and autoescaping does not disarm `javascript:`."""
+    link = (value or "").strip()
+    return link if link.lower().startswith(("http://", "https://")) else None
+
+
 def _enrich(paper: Paper, data: dict) -> bool:
     """Merge `data` onto an existing `paper` row.
 
@@ -160,6 +171,9 @@ def upsert_paper_status(payload: PaperPayload | dict) -> tuple[Paper, bool]:
     data = payload.as_dict() if isinstance(payload, PaperPayload) else dict(payload)
     if "doi" in data:
         data["doi"] = normalize_doi(data["doi"])
+    for field in _LINK_FIELDS:
+        if field in data:
+            data[field] = _web_link(data[field])
 
     existing = None
     doi = data.get("doi")
