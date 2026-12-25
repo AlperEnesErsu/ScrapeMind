@@ -63,7 +63,7 @@
               <span class="badge bg-secondary">{{ _('Inactive') }}</span>
             {% endif %}
           </td>
-          <td class="small text-muted">{{ u.last_login_at.strftime('%d.%m.%Y %H:%M') if u.last_login_at else '—' }}</td>
+          <td class="small text-muted">{{ (u.last_login_at | datetimeformat('dd.MM.yyyy HH:mm')) if u.last_login_at else '—' }}</td>
           <td class="text-end">
             <a href="{{ url_for('users.user_edit', user_id=u.id) }}" class="btn btn-sm btn-outline-secondary"
                aria-label="{{ _('Edit') }} — {{ u.username }}">
