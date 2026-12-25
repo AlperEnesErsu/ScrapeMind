@@ -4846,6 +4846,84 @@ msgstr "and %(count)d more"
 msgid "Your session ended during ORCID sign-in. Please try again."
 msgstr "Your session ended during ORCID sign-in. Please try again."
 
+#, python-format
+msgid ""
+"%(count)d followed authors are not in the comparison because OpenAlex "
+"could not resolve them."
+msgstr ""
+"%(count)d followed authors are not in the comparison because OpenAlex "
+"could not resolve them."
+
+#, python-format
+msgid "%(year)d citations"
+msgstr "%(year)d citations"
+
+msgid "All authors I follow"
+msgstr "All authors I follow"
+
+msgid "Author"
+msgstr "Author"
+
+msgid "Compare with authors I follow"
+msgstr "Compare with authors I follow"
+
+msgid "Comparison"
+msgstr "Comparison"
+
+msgid "Follow authors to compare yourself with them."
+msgstr "Follow authors to compare yourself with them."
+
+msgid "Group"
+msgstr "Group"
+
+#, python-format
+msgid "Group: %(name)s"
+msgstr "Group: %(name)s"
+
+msgid "Identifiers"
+msgstr "Identifiers"
+
+msgid "Not found on OpenAlex"
+msgstr "Not found on OpenAlex"
+
+msgid "Numbers could not be fetched right now."
+msgstr "Numbers could not be fetched right now."
+
+msgid "Numbers from OpenAlex, at most 24 hours old."
+msgstr "Numbers from OpenAlex, at most 24 hours old."
+
+msgid "OpenAlex is turned off, so no comparison can be made."
+msgstr "OpenAlex is turned off, so no comparison can be made."
+
+msgid "Show"
+msgstr "Show"
+
+msgid "Verify your ORCID to compare yourself with the authors you follow."
+msgstr "Verify your ORCID to compare yourself with the authors you follow."
+
+msgid "Works"
+msgstr "Works"
+
+msgid "You"
+msgstr "You"
+
+#, python-format
+msgid "You rank %(rank)d of %(total)d by %(metric)s."
+msgstr "You rank %(rank)d of %(total)d by %(metric)s."
+
+msgid "Your profile was not found on OpenAlex."
+msgstr "Your profile was not found on OpenAlex."
+
+msgid "Researcher comparison"
+msgstr "Researcher comparison"
+
+msgid ""
+"Let researchers with a verified ORCID compare their OpenAlex metrics with"
+" the authors they follow."
+msgstr ""
+"Let researchers with a verified ORCID compare their OpenAlex metrics with"
+" the authors they follow."
+
 msgid "Working on it…"
 msgstr "Working on it…"
 

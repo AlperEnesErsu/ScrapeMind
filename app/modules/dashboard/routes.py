@@ -211,10 +211,12 @@ def _render_sources_card():
 @login_required
 def researcher_card():
     """The verified researcher's profile card, as an HTMX fragment."""
-    from app.modules.scrape.service import researcher_profile
+    from app.modules.scrape.service import compare_enabled, researcher_profile
 
     return render_template(
-        "dashboard/_researcher_card.html", researcher=researcher_profile(current_user)
+        "dashboard/_researcher_card.html",
+        researcher=researcher_profile(current_user),
+        compare_link=compare_enabled(),
     )
 
 

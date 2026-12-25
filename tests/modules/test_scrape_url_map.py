@@ -38,6 +38,8 @@ EXPECTED = [
     ("scrape.reports", "/papers/reports", ("GET",)),
     ("scrape.run_now", "/papers/run", ("POST",)),
     ("scrape.scan_status", "/papers/scan-status", ("GET",)),
+    ("scrape.researcher_compare", "/papers/profile/compare", ("GET",)),
+    ("scrape.researcher_compare_table", "/papers/profile/compare/table", ("GET",)),
     ("scrape.scrape_status_poll", "/papers/status/<task_id>", ("GET",)),
     ("scrape.send_chat_message", "/papers/<int:user_paper_id>/chat", ("POST",)),
     ("scrape.similar", "/papers/<int:user_paper_id>/similar", ("GET",)),
