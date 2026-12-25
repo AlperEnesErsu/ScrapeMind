@@ -50,6 +50,38 @@ def _signed_in(browser) -> bool:
     return browser.get("/library/").status_code == 200
 
 
+# -- signing out ------------------------------------------------------------
+
+
+def test_another_site_cannot_sign_a_visitor_out(app, person):
+    """A GET is what an <img> or a prefetch on any page can send."""
+    browser = _sign_in(app, person)
+    assert browser.get("/auth/logout").status_code == 405
+    assert _signed_in(browser)
+
+
+def test_signing_out_needs_the_csrf_token(app, person, monkeypatch):
+    browser = _sign_in(app, person)
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
+    assert browser.post("/auth/logout").status_code == 400
+    assert _signed_in(browser)
+
+
+def test_the_menu_button_signs_out(app, person, monkeypatch):
+    import re
+
+    browser = _sign_in(app, person)
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
+    page = browser.get("/library/").get_data(as_text=True)
+    form = re.search(r'<form method="post" action="/auth/logout".*?</form>', page, re.S)
+    assert form, "no sign-out form in the topbar"
+    token = re.search(r'name="csrf_token" value="([^"]+)"', form.group(0)).group(1)
+
+    response = browser.post("/auth/logout", data={"csrf_token": token})
+    assert response.status_code == 302
+    assert not _signed_in(browser)
+
+
 # -- remember me -----------------------------------------------------------
 
 
