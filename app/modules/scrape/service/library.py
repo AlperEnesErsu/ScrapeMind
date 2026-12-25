@@ -17,6 +17,10 @@ from app.modules.scrape.models import (
 
 logger = structlog.get_logger()
 
+#: Publication date, newest first. Postgres puts NULL first under a plain DESC,
+#: which listed papers with no date above every dated one.
+NEWEST_FIRST = desc(Paper.published_at).nulls_last()
+
 
 def _user_papers_query(user: User, view: str):
     """Shared filter builder for list/count. View vocabulary matches
@@ -125,7 +129,7 @@ def list_user_papers(
                     (comparable, Paper.embedding.cosine_distance(query_vector)),
                     else_=1.0,
                 ).asc(),
-                desc(Paper.published_at),
+                NEWEST_FIRST,
             )
 
     if q and not is_semantic_active:
@@ -145,7 +149,7 @@ def list_user_papers(
         )
 
     if not is_semantic_active:
-        query = query.order_by(desc(Paper.published_at), desc(UserPaper.created_at))
+        query = query.order_by(NEWEST_FIRST, desc(UserPaper.created_at))
 
     return query.limit(limit).all()
 
@@ -182,7 +186,7 @@ def list_user_papers_in_window(
         .options(selectinload(UserPaper.notes))
         .filter(UserPaper.created_at >= start, UserPaper.created_at < end)
     )
-    return query.order_by(desc(Paper.published_at), desc(UserPaper.created_at)).limit(limit).all()
+    return query.order_by(NEWEST_FIRST, desc(UserPaper.created_at)).limit(limit).all()
 
 
 def count_user_papers(user: User, view: str = "discover") -> int:
@@ -249,7 +253,7 @@ def search_user_papers_query(
         query = query.filter(UserPaper.notes.any())
 
     if not is_semantic_active:
-        query = query.order_by(desc(Paper.published_at), desc(UserPaper.created_at))
+        query = query.order_by(NEWEST_FIRST, desc(UserPaper.created_at))
 
     return query
 
@@ -313,7 +317,7 @@ def _apply_semantic_search(query, q: str, user: User):
             (comparable, Paper.embedding.cosine_distance(query_vector)),
             else_=1.0,
         ).asc(),
-        desc(Paper.published_at),
+        NEWEST_FIRST,
     )
     return query, True
 
