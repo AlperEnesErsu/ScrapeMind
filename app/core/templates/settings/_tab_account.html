@@ -8,10 +8,10 @@
   <dd class="col-sm-8">{{ user.id }}</dd>
 
   <dt class="col-sm-4">{{ _('Account created') }}</dt>
-  <dd class="col-sm-8">{{ user.created_at.strftime('%d.%m.%Y %H:%M') if user.created_at else '—' }}</dd>
+  <dd class="col-sm-8">{{ (user.created_at | datetimeformat('dd.MM.yyyy HH:mm')) if user.created_at else '—' }}</dd>
 
   <dt class="col-sm-4">{{ _('Last login') }}</dt>
-  <dd class="col-sm-8">{{ user.last_login_at.strftime('%d.%m.%Y %H:%M') if user.last_login_at else '—' }}</dd>
+  <dd class="col-sm-8">{{ (user.last_login_at | datetimeformat('dd.MM.yyyy HH:mm')) if user.last_login_at else '—' }}</dd>
 
   <dt class="col-sm-4">{{ _('Roles') }}</dt>
   <dd class="col-sm-8">

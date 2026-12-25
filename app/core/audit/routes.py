@@ -1,4 +1,5 @@
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, render_template, request
 from flask_login import login_required
@@ -13,10 +14,13 @@ audit_bp = Blueprint("audit", __name__)
 
 
 def _parse_date(value: str | None) -> datetime | None:
+    """Midnight of that day in the site's timezone -- the one the page shows
+    its timestamps in, so filtering by a listed day finds the entry."""
     if not value:
         return None
     try:
-        return datetime.strptime(value, "%Y-%m-%d")
+        day = datetime.strptime(value, "%Y-%m-%d")
+        return day.replace(tzinfo=ZoneInfo(current_app.config["BABEL_DEFAULT_TIMEZONE"]))
     except ValueError:
         return None
 

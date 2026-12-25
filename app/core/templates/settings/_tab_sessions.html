@@ -19,9 +19,9 @@
         {{ s.user_agent or '—' }}
       </div>
       <div class="text-muted small mt-1">
-        {{ _('Last seen') }}: {{ s.last_seen_at.strftime('%d.%m.%Y %H:%M') }}
+        {{ _('Last seen') }}: {{ s.last_seen_at | datetimeformat('dd.MM.yyyy HH:mm') }}
         &nbsp;·&nbsp;
-        {{ _('Started') }}: {{ s.created_at.strftime('%d.%m.%Y %H:%M') }}
+        {{ _('Started') }}: {{ s.created_at | datetimeformat('dd.MM.yyyy HH:mm') }}
       </div>
     </div>
     {% if s.session_key != current_session_key %}
