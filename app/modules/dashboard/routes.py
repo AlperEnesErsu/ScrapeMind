@@ -199,8 +199,12 @@ def _scan_context() -> dict:
 
 
 def _render_sources_card():
-    """Re-render just the sources selection card (HTMX partial swaps)."""
-    return render_template("dashboard/_sources_card.html", **_scan_context(), **_sources_context())
+    """Re-render the sources selection card (HTMX partial swaps), and the
+    "n active sources" line beside it, which would otherwise keep the old number."""
+    ctx = {**_scan_context(), **_sources_context()}
+    return render_template("dashboard/_sources_card.html", **ctx) + render_template(
+        "dashboard/_active_source_count.html", oob=True, **ctx
+    )
 
 
 @dashboard_bp.route("/researcher-card")

@@ -84,10 +84,14 @@ from app.modules.scrape.service.feeds import (  # noqa: F401
     toggle_user_feed,
 )
 from app.modules.scrape.service.library import (  # noqa: F401
+    FEED_SORTS,
+    PAPER_KIND,
     _contains_pattern,
     _user_papers_query,
     count_user_papers,
     distinct_user_sources,
+    feed_filter_options,
+    feed_papers_query,
     list_user_papers,
     list_user_papers_in_window,
     search_user_papers_query,

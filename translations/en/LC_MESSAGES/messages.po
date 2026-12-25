@@ -4877,6 +4877,46 @@ msgstr "The AI provider did not return a usable answer. Try again in a moment."
 msgid "Too many requests. Try again in a while."
 msgstr "Too many requests. Try again in a while."
 
+msgid "Paper"
+msgstr "Paper"
+
+msgid "Sort by"
+msgstr "Sort by"
+
+msgid "Relevance"
+msgstr "Relevance"
+
+msgid "Publication date"
+msgstr "Publication date"
+
+msgid "Date added"
+msgstr "Date added"
+
+msgid "Citation count"
+msgstr "Citation count"
+
+msgid "Research interest"
+msgstr "Research interest"
+
+msgid "Only new ones"
+msgstr "Only new ones"
+
+#, python-format
+msgid "%(first)s–%(last)s of %(total)s"
+msgstr "%(first)s–%(last)s of %(total)s"
+
+msgid "Manage sources"
+msgstr "Manage sources"
+
+msgid "No papers match these filters."
+msgstr "No papers match these filters."
+
+msgid "Clear filters"
+msgstr "Clear filters"
+
+msgid "More actions"
+msgstr "More actions"
+
 #~ msgid "Username or Email"
 #~ msgstr "Username"
 

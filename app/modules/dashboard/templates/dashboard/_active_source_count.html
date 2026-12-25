@@ -1,0 +1,4 @@
+{# Its own partial so switching a source can refresh the number out of band --
+   see `_render_sources_card`. Counts curated sources plus the user's own active
+   feeds and channels: what actually gets scanned. #}
+<span id="active-source-count"{% if oob %} hx-swap-oob="true"{% endif %}>{{ _('%(n)s active sources', n=scanned_source_count) }}</span>

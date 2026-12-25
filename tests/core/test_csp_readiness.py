@@ -141,3 +141,19 @@ def test_style_attrs_do_not_grow_and_the_ceiling_is_not_stale():
     total = len(_style_attrs_under("app"))
     assert total <= STYLE_CEILING, f"{total} style attributes, ceiling is {STYLE_CEILING}"
     assert total == STYLE_CEILING, f"{total} remain; lower STYLE_CEILING to {total}"
+
+
+#: `hx-vals='js:{…}'` and `hx-headers='js:{…}'` go through htmx's eval, which
+#: base.html turns off. htmx then sends the request without the values.
+HTMX_JS_VALUE = re.compile(r"\shx-(?:vals|headers|vars)\s*=\s*[\"']\s*(?:js|javascript):", re.I)
+
+
+def test_no_htmx_values_that_need_eval():
+    """The source switches posted no `source_name` and got a 400 on every click."""
+    offenders = [
+        f"{path.relative_to(ROOT)}:{number}"
+        for path in sorted((ROOT / "app").rglob("*.html"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if HTMX_JS_VALUE.search(line)
+    ]
+    assert not offenders, "htmx cannot evaluate these; render plain JSON: " + ", ".join(offenders)
