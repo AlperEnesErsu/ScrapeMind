@@ -130,9 +130,11 @@ document.getElementById('cite-btn')?.addEventListener('click', async (e) => {
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) {
       return;
     }
+    // Ctrl+F is the browser's find, not our `f`.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const cards = getPaperCards();
     if (cards.length === 0) return;
