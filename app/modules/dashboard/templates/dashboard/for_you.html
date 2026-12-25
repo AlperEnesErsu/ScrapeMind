@@ -36,7 +36,7 @@
                channels) — not active_source_count, which is curated sources
                only and undercounts what actually gets scanned. See
                scrape.service.sources_card_context. #}
-            <i class="bi bi-database me-1"></i>{{ _('%(n)s active sources', n=scanned_source_count) }}
+            <i class="bi bi-database me-1"></i>{% include 'dashboard/_active_source_count.html' %}
           </span>
         </a>
         {# rounded-pill and the same py-1 as the badges beside it, so this sits

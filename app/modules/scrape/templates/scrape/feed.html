@@ -8,24 +8,7 @@
   </h4>
   <span class="small text-muted">{{ _('Papers matched against your research interests.') }}</span>
 
-  <form method="get" class="ms-auto d-flex flex-wrap gap-2 align-items-center">
-    {% if view != 'discover' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
-    <div class="position-relative">
-      <i class="bi bi-search position-absolute top-50 translate-middle-y ms-2 text-muted start-0"></i>
-      <input type="search" name="q" value="{{ q or '' }}"
-             class="form-control form-control-sm ps-4 discover-filter"
-             placeholder="{{ _('Filter — title, abstract, keyword') }}">
-    </div>
-    <div class="form-check form-switch m-0" title="{{ _('Semantic vector search (pgvector)') }}">
-      <input class="form-check-input" type="checkbox" name="semantic" value="1" id="feed-semantic-switch" role="switch"
-             aria-label="{{ _('Semantic vector search (pgvector)') }}"
-             {% if semantic %}checked{% endif %} data-autosubmit>
-      <label class="form-check-label small text-muted d-none d-xl-inline" for="feed-semantic-switch">
-        <i class="bi bi-stars text-primary" aria-hidden="true"></i>
-      </label>
-    </div>
-  </form>
-  <button type="button" class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="collapse" data-bs-target="#add-link-collapse" aria-expanded="false" aria-controls="add-link-collapse">
+  <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-bs-toggle="collapse" data-bs-target="#add-link-collapse" aria-expanded="false" aria-controls="add-link-collapse">
     <i class="bi bi-plus-circle me-1"></i>{{ _('Add Link') }}
   </button>
   {# id'd so the empty state's button can submit it: that button sits inside
@@ -63,134 +46,218 @@
   </div>
 </div>
 
-{% if user_keywords %}
-<div id="interests-strip" class="interests-strip d-flex flex-wrap align-items-center gap-2 mb-3">
-  <span class="small text-uppercase text-muted fw-semibold">
-    <i class="bi bi-tags me-1"></i>{{ _('Your interests') }}
-  </span>
-  {% for kw in user_keywords %}
-    <a href="{{ url_for('scrape.feed', q=kw.value) }}"
-       class="badge rounded-pill text-bg-light text-secondary border small fw-normal text-decoration-none">
-      {{ kw.value }}
-    </a>
-  {% endfor %}
-  <a href="{{ url_for('dashboard.index') }}#interests-manager" class="small text-decoration-none ms-auto">
-    <i class="bi bi-pencil-square me-1"></i>{{ _('Manage') }}
+{% macro tab(name, icon, label) %}
+  <a class="view-tab{% if view == name %} view-tab--active{% endif %}"
+     href="{{ url_for('scrape.feed', view=name if name != 'discover' else None, **filter_args) }}"
+     {% if view == name %}aria-current="page"{% endif %}>
+    <i class="bi {{ icon }} me-1" aria-hidden="true"></i>{{ label }}
+    <span class="view-tab__count">{{ counts[name] }}</span>
   </a>
+{% endmacro %}
+<div class="view-tabs mb-3 d-flex flex-wrap gap-1">
+  {{ tab('discover', 'bi-compass', _('Discover')) }}
+  {{ tab('favorites', 'bi-heart', _('Favorites')) }}
+  {{ tab('dismissed', 'bi-eye-slash', _('Hidden')) }}
 </div>
-{% endif %}
 
-{% if q %}
-<div class="small text-muted mb-2 d-flex align-items-center gap-2">
-  <i class="bi bi-funnel"></i>
-  {{ _('Filtering: %(term)s', term=q) }}
-  {% if semantic %}
-    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1 fs-2xs">
-      <i class="bi bi-stars me-1"></i>{{ _('Semantic') }}
-    </span>
-  {% endif %}
-  <a href="{{ url_for('scrape.feed', view=view if view != 'discover' else None) }}" class="ms-1">
-    <i class="bi bi-x-circle"></i>
-  </a>
-</div>
-{% endif %}
+{% set kind_labels = {
+  'paper': _('Paper'), 'news': _('News'), 'video': _('Video'), 'github': _('GitHub'),
+  'link': _('Link'), 'patent': _('Patent'), 'social': _('Social'),
+} %}
+{% set clear_url = url_for('scrape.feed', view=view if view != 'discover' else None) %}
 
-<div class="row g-4">
-  <div class="col-lg-8">
-    <div class="view-tabs mb-3 d-flex flex-wrap gap-1">
-      <a class="view-tab{% if view == 'discover' %} view-tab--active{% endif %}"
-         href="{{ url_for('scrape.feed') }}">
-        <i class="bi bi-compass me-1"></i>{{ _('Discover') }}
-        <span class="view-tab__count">{{ counts.discover }}</span>
-      </a>
-      <a class="view-tab{% if view == 'favorites' %} view-tab--active{% endif %}"
-         href="{{ url_for('scrape.feed', view='favorites') }}">
-        <i class="bi bi-heart me-1"></i>{{ _('Favorites') }}
-        <span class="view-tab__count">{{ counts.favorites }}</span>
-      </a>
-      <a class="view-tab{% if view == 'dismissed' %} view-tab--active{% endif %}"
-         href="{{ url_for('scrape.feed', view='dismissed') }}">
-        <i class="bi bi-eye-slash me-1"></i>{{ _('Hidden') }}
-      </a>
+{# Below md the selects fold behind "Filters", which counts what is set so a
+   folded filter is never a hidden one. The selects wait for "Apply": a select
+   that submits on change reloads the page at every arrow key. #}
+<form method="get" id="feed-filters" class="mb-3" role="search" aria-label="{{ _('Filters') }}">
+  {% if view != 'discover' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="position-relative feed-search">
+      <i class="bi bi-search position-absolute top-50 translate-middle-y ms-2 text-muted start-0" aria-hidden="true"></i>
+      <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm ps-4"
+             aria-label="{{ _('Filter — title, abstract, keyword') }}"
+             placeholder="{{ _('Filter — title, abstract, keyword') }}">
     </div>
+    <div class="form-check form-switch m-0" title="{{ _('Semantic vector search (pgvector)') }}">
+      <input class="form-check-input" type="checkbox" name="semantic" value="1" id="feed-semantic-switch" role="switch"
+             {% if filters.semantic %}checked{% endif %} data-autosubmit>
+      <label class="form-check-label small text-muted" for="feed-semantic-switch">{{ _('Semantic') }}</label>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary d-md-none filter-toggle"
+            data-bs-toggle="collapse" data-bs-target="#feed-more-fields"
+            aria-expanded="false" aria-controls="feed-more-fields">
+      <i class="bi bi-sliders me-1" aria-hidden="true"></i>{{ _('Filters') }}
+      {% if folded_filter_count %}<span class="badge rounded-pill text-bg-secondary ms-1" data-testid="filter-count">{{ folded_filter_count }}</span>{% endif %}
+    </button>
+    <div class="d-flex align-items-center gap-2 ms-md-auto">
+      <label class="small text-muted text-nowrap" for="feed-sort">{{ _('Sort by') }}</label>
+      <select name="sort" id="feed-sort" class="form-select form-select-sm" data-autosubmit>
+        {# "" is each mode's own default: relevance when ranking by meaning. #}
+        {% if filters.semantic and filters.q %}
+          <option value="">{{ _('Relevance') }}</option>
+          <option value="published" {% if filters.sort == 'published' %}selected{% endif %}>{{ _('Publication date') }}</option>
+        {% else %}
+          <option value="">{{ _('Publication date') }}</option>
+        {% endif %}
+        <option value="added" {% if filters.sort == 'added' %}selected{% endif %}>{{ _('Date added') }}</option>
+        <option value="cited" {% if filters.sort == 'cited' %}selected{% endif %}>{{ _('Citation count') }}</option>
+      </select>
+    </div>
+  </div>
 
-    <!-- Bulk Action Panel -->
-    <div id="bulk-action-panel" class="card shadow-sm border border-primary-subtle bg-body-tertiary mb-3 d-none">
-      <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between gap-3">
-        <div class="d-flex align-items-center gap-2">
-          <span class="badge bg-primary text-white rounded-pill" id="selected-count">0</span>
-          <span class="small fw-semibold text-muted">{{ _('papers selected') }}</span>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-          <button type="submit" form="bulk-actions-form" name="action" value="favorite" class="btn btn-sm btn-outline-danger py-1 px-2">
-            <i class="bi bi-heart-fill me-1"></i>{{ _('Favorite') }}
-          </button>
-          <button type="submit" form="bulk-actions-form" name="action" value="read_later" class="btn btn-sm btn-outline-warning py-1 px-2">
-            <i class="bi bi-bookmark-heart-fill me-1"></i>{{ _('Read Later') }}
-          </button>
-          <button type="submit" form="bulk-actions-form" name="action" value="dismiss" class="btn btn-sm btn-outline-secondary py-1 px-2">
-            <i class="bi bi-eye-slash-fill me-1"></i>{{ _('Hide') }}
-          </button>
-          <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none py-1" data-bulk-clear>
-            {{ _('Cancel') }}
-          </button>
-        </div>
+  <div class="collapse d-md-block" id="feed-more-fields">
+    <div class="feed-filter-grid mt-2">
+      <div>
+        <label class="form-label small mb-1" for="feed-keyword">{{ _('Research interest') }}</label>
+        <select name="keyword" id="feed-keyword" class="form-select form-select-sm">
+          <option value="">{{ _('— Any —') }}</option>
+          {% for kw in options.keywords %}
+            <option value="{{ kw }}" {% if filters.keyword == kw %}selected{% endif %}>{{ kw }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label small mb-1" for="feed-kind">{{ _('Type') }}</label>
+        <select name="kind" id="feed-kind" class="form-select form-select-sm">
+          <option value="">{{ _('— Any —') }}</option>
+          {% for k in options.kinds if k in kind_labels %}
+            <option value="{{ k }}" {% if filters.kind == k %}selected{% endif %}>{{ kind_labels[k] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label small mb-1" for="feed-source">{{ _('Source') }}</label>
+        <select name="source" id="feed-source" class="form-select form-select-sm">
+          <option value="">{{ _('— Any —') }}</option>
+          {% for s in options.sources %}
+            {% set _label = source_meta.get(s, {}).get('label') %}
+            <option value="{{ s }}" {% if filters.source == s %}selected{% endif %}>{{ _(_label) if _label else s.replace('_', ' ') }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label small mb-1" for="feed-quartile">{{ _('Quartile') }}</label>
+        <select name="quartile" id="feed-quartile" class="form-select form-select-sm">
+          <option value="">{{ _('— Any —') }}</option>
+          {% for qt in ('Q1', 'Q2', 'Q3', 'Q4') %}
+            <option value="{{ qt }}" {% if filters.quartile == qt %}selected{% endif %}>{{ qt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-check m-0 feed-filter-check">
+        <input class="form-check-input" type="checkbox" name="unseen" value="1" id="feed-unseen"
+               {% if filters.unseen %}checked{% endif %}>
+        <label class="form-check-label small" for="feed-unseen">{{ _('Only new ones') }}</label>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{{ _('Apply') }}</button>
+        {% if is_filtered %}
+          <a href="{{ clear_url }}" class="btn btn-sm btn-link text-nowrap">{{ _('Clear') }}</a>
+        {% endif %}
       </div>
     </div>
-
-    <form id="bulk-actions-form" method="post" action="{{ url_for('scrape.bulk_action') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div id="feed-cards-container">
-      {% if rows %}
-        {% for r in rows %}
-          {% include 'scrape/_paper_card.html' %}
-        {% endfor %}
-      {% else %}
-    <div class="empty-state py-5 text-center">
-      <i class="bi bi-newspaper empty-state-icon"></i>
-      <div class="mt-2 fw-medium">
-        {% if view == 'favorites' %}{{ _('No favorites yet.') }}
-        {% elif view == 'dismissed' %}{{ _('Nothing hidden.') }}
-        {% else %}{{ _('Nothing here yet.') }}{% endif %}
-      </div>
-      <p class="small text-muted mt-2 mb-3">
-        {% if view == 'favorites' %}
-          {{ _('Star papers from the discover feed — they will collect here.') }}
-        {% elif view == 'dismissed' %}
-          {{ _('Papers you hide will be listed here so you can recover them.') }}
-        {% elif user_keywords %}
-          {# Interests exist: telling this reader to add some was the old
-             text's mistake. What is missing is a scan. #}
-          {{ _('Your interests are set. Scan now, or wait for tonight\'s automatic scan.') }}
-        {% else %}
-          {{ _('Add some research interests in your profile, then hit "Scrape now".') }}
-        {% endif %}
-      </p>
-      {% if view != 'favorites' and view != 'dismissed' %}
-        {% if user_keywords %}
-        <button type="submit" form="run-now-form" class="btn btn-sm btn-primary" data-testid="empty-run-now">
-          <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Scrape now') }}
-        </button>
-        {% else %}
-        <a href="{{ url_for('settings.workspace', tab='interests') }}" class="btn btn-sm btn-outline-primary">
-          <i class="bi bi-tags me-1"></i>{{ _('Add interests') }}
-        </a>
-        {% endif %}
-      {% endif %}
-    </div>
+    {% if filters.quartile %}
+      {# Attribution is a licence condition of the SJR data, not decoration —
+         see docs/SCRAPING.md §11. #}
+      <div class="form-text mt-1">{{ _('Quartiles from SCImago Journal & Country Rank (CC BY-NC).') }}</div>
     {% endif %}
-      </div>
-    </form>
+  </div>
+</form>
 
-    <div class="shortcuts-hint mt-4 text-center">
-      <i class="bi bi-keyboard me-2"></i><strong>{{ _('Keyboard Shortcuts') }}:</strong> <kbd>j</kbd>/<kbd>k</kbd> {{ _('select papers') }} · <kbd>f</kbd> {{ _('toggle favorite') }} · <kbd>n</kbd> {{ _('open details') }}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2 small text-muted">
+  {% if results.total %}
+    <span>{{ _('%(first)s–%(last)s of %(total)s', first=results.first, last=results.last, total=results.total) }}</span>
+  {% endif %}
+  <span class="ms-auto">
+    {% include 'dashboard/_active_source_count.html' %} ·
+    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-bs-toggle="collapse"
+            data-bs-target="#feed-sources" aria-expanded="false" aria-controls="feed-sources">{{ _('Manage sources') }}</button>
+  </span>
+</div>
+<div class="collapse" id="feed-sources">{% include 'dashboard/_sources_card.html' %}</div>
+{% include 'scrape/_source_manager_modal.html' %}
+
+<!-- Bulk Action Panel -->
+<div id="bulk-action-panel" class="card shadow-sm border border-primary-subtle bg-body-tertiary mb-3 d-none">
+  <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between gap-3">
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-primary text-white rounded-pill" id="selected-count">0</span>
+      <span class="small fw-semibold text-muted">{{ _('papers selected') }}</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="submit" form="bulk-actions-form" name="action" value="favorite" class="btn btn-sm btn-outline-danger py-1 px-2">
+        <i class="bi bi-heart-fill me-1"></i>{{ _('Favorite') }}
+      </button>
+      <button type="submit" form="bulk-actions-form" name="action" value="read_later" class="btn btn-sm btn-outline-warning py-1 px-2">
+        <i class="bi bi-bookmark-heart-fill me-1"></i>{{ _('Read Later') }}
+      </button>
+      <button type="submit" form="bulk-actions-form" name="action" value="dismiss" class="btn btn-sm btn-outline-secondary py-1 px-2">
+        <i class="bi bi-eye-slash-fill me-1"></i>{{ _('Hide') }}
+      </button>
+      <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none py-1" data-bulk-clear>
+        {{ _('Cancel') }}
+      </button>
     </div>
   </div>
+</div>
 
-  <div class="col-lg-4">
-    {% include 'dashboard/_sources_card.html' %}
-    {% include 'scrape/_source_manager_modal.html' %}
+<form id="bulk-actions-form" method="post" action="{{ url_for('scrape.bulk_action') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div id="feed-cards-container">
+  {% if results.items %}
+    {% for r in results.items %}
+      {% include 'scrape/_paper_card.html' %}
+    {% endfor %}
+  {% else %}
+<div class="empty-state py-5 text-center">
+  <i class="bi bi-newspaper empty-state-icon"></i>
+  <div class="mt-2 fw-medium">
+    {% if is_filtered %}{{ _('No papers match these filters.') }}
+    {% elif view == 'favorites' %}{{ _('No favorites yet.') }}
+    {% elif view == 'dismissed' %}{{ _('Nothing hidden.') }}
+    {% else %}{{ _('Nothing here yet.') }}{% endif %}
   </div>
+  {% if is_filtered %}
+  <a href="{{ clear_url }}" class="btn btn-sm btn-outline-secondary mt-3" data-testid="empty-clear-filters">
+    {{ _('Clear filters') }}
+  </a>
+  {% else %}
+  <p class="small text-muted mt-2 mb-3">
+    {% if view == 'favorites' %}
+      {{ _('Star papers from the discover feed — they will collect here.') }}
+    {% elif view == 'dismissed' %}
+      {{ _('Papers you hide will be listed here so you can recover them.') }}
+    {% elif has_interests %}
+      {# Interests exist: telling this reader to add some was the old
+         text's mistake. What is missing is a scan. #}
+      {{ _('Your interests are set. Scan now, or wait for tonight\'s automatic scan.') }}
+    {% else %}
+      {{ _('Add some research interests in your profile, then hit "Scrape now".') }}
+    {% endif %}
+  </p>
+  {% if view != 'favorites' and view != 'dismissed' %}
+    {% if has_interests %}
+    <button type="submit" form="run-now-form" class="btn btn-sm btn-primary" data-testid="empty-run-now">
+      <i class="bi bi-arrow-clockwise me-1"></i>{{ _('Scrape now') }}
+    </button>
+    {% else %}
+    <a href="{{ url_for('settings.workspace', tab='interests') }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-tags me-1"></i>{{ _('Add interests') }}
+    </a>
+    {% endif %}
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+  </div>
+</form>
+
+<div class="d-flex justify-content-center mt-3">
+  {% with pagination = results %}{% include 'core/_pagination.html' %}{% endwith %}
+</div>
+
+<div class="shortcuts-hint mt-4 text-center">
+  <i class="bi bi-keyboard me-2"></i><strong>{{ _('Keyboard Shortcuts') }}:</strong> <kbd>j</kbd>/<kbd>k</kbd> {{ _('select papers') }} · <kbd>f</kbd> {{ _('toggle favorite') }} · <kbd>n</kbd> {{ _('open details') }}
 </div>
 
 {% endblock %}

@@ -1549,7 +1549,7 @@ msgstr "Favorilerden çıkarıldı."
 #: app/modules/scrape/routes.py:233
 #: app/modules/scrape/templates/scrape/_dismissed_undo.html:6
 msgid "Hidden from your feed."
-msgstr "Akışın"
+msgstr "Akışından gizlendi."
 
 #: app/modules/scrape/routes.py:270 app/modules/scrape/routes.py:273
 #: app/modules/scrape/routes.py:331
@@ -4917,6 +4917,46 @@ msgstr ""
 
 msgid "Too many requests. Try again in a while."
 msgstr "Çok fazla istek gönderildi. Biraz sonra tekrar deneyin."
+
+msgid "Paper"
+msgstr "Makale"
+
+msgid "Sort by"
+msgstr "Sırala"
+
+msgid "Relevance"
+msgstr "İlgililik"
+
+msgid "Publication date"
+msgstr "Yayın tarihi"
+
+msgid "Date added"
+msgstr "Eklenme tarihi"
+
+msgid "Citation count"
+msgstr "Atıf sayısı"
+
+msgid "Research interest"
+msgstr "İlgi alanı"
+
+msgid "Only new ones"
+msgstr "Yalnızca yeniler"
+
+#, python-format
+msgid "%(first)s–%(last)s of %(total)s"
+msgstr "%(total)s kayıttan %(first)s–%(last)s arası"
+
+msgid "Manage sources"
+msgstr "Kaynakları yönet"
+
+msgid "No papers match these filters."
+msgstr "Bu filtrelere uyan makale yok."
+
+msgid "Clear filters"
+msgstr "Filtreleri temizle"
+
+msgid "More actions"
+msgstr "Diğer işlemler"
 
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"
