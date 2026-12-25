@@ -1228,3 +1228,27 @@ def test_list_user_papers_in_window_respects_limit(db, clean):
     # ai_service.DIGEST_MAX_ITEMS) rather than reverting to no limit at all.
     rows_default = list_user_papers_in_window(clean, start, end)
     assert len(rows_default) == 5  # well under the default cap
+
+
+def test_upsert_paper_drops_links_that_are_not_http(app, db):
+    """Stored links go into `href` on every card. Autoescaping does nothing
+    about a `javascript:` URL, and a feed or a page can supply one."""
+    from app.modules.scrape.models import Paper
+    from app.modules.scrape.service import upsert_paper
+
+    row = {
+        "source": "arxiv",
+        "external_id": "link-scheme-1",
+        "title": "Link schemes",
+        "url": "javascript:alert(1)",
+        "pdf_url": " JavaScript:alert(2)",
+        "oa_url": "data:text/html,x",
+    }
+    with app.app_context():
+        paper = upsert_paper(row)
+        assert (paper.url, paper.pdf_url, paper.oa_url) == (None, None, None)
+
+        # The same rule when a later source fills the gaps.
+        upsert_paper({**row, "url": "https://example.com/ok"})
+        stored = db.session.get(Paper, paper.id)
+        assert (stored.url, stored.pdf_url) == ("https://example.com/ok", None)

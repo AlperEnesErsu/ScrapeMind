@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import os
+
 from app.core.models.user import User
 from app.modules.scrape import citation_service as cs
-from app.modules.scrape.models import Paper, UserPaper
+from app.modules.scrape.models import Journal, Paper, UserPaper
 
 
 class _MockResponse:
@@ -280,3 +283,53 @@ def test_decorate_with_user_library(app, db):
 
         assert nodes["ref_external"]["in_library"] is False
         assert nodes["ref_external"]["user_paper_id"] is None
+
+
+def test_semantic_scholar_nodes_carry_their_own_id_and_doi():
+    """S2 names the id `paperId` and nests the DOI. Read under OpenAlex's
+    names they were both lost, and the id became a `hash()` that differs in
+    every worker process -- so one paper could be added twice."""
+    node = cs._to_node(
+        {
+            "paperId": "abc123",
+            "title": "An S2 Work",
+            "year": 2021,
+            "externalIds": {"DOI": "10.5555/S2.Work"},
+            "url": "https://www.semanticscholar.org/paper/abc123",
+        },
+        "reference",
+    )
+    assert node["id"] == "abc123"
+    assert node["doi"] == "10.5555/s2.work"
+    assert node["year"] == 2021
+
+
+def test_a_node_without_any_id_gets_the_same_one_in_every_process():
+    import subprocess
+    import sys
+
+    code = (
+        "from app.modules.scrape.citation_service import _to_node;"
+        "print(_to_node({'title': 'No Id Here', 'publication_year': 2020}, 'reference')['id'])"
+    )
+    ids = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, "PYTHONHASHSEED": seed},
+        ).stdout.strip()
+        for seed in ("1", "2")
+    }
+    assert len(ids) == 1
+
+
+def test_local_center_node_is_json_serialisable_when_the_journal_is_known(app, db):
+    with app.app_context():
+        db.session.add(Journal(issn_l="5555-0001", title="Journal of Graphs"))
+        paper = Paper(source="openalex", external_id="W_JOUR", title="T", issn_l="5555-0001")
+        db.session.add(paper)
+        db.session.commit()
+        node = cs.build_local_center_node(paper)
+        assert json.loads(json.dumps(node))["venue"] == "Journal of Graphs"
