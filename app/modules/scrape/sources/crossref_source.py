@@ -65,6 +65,21 @@ _SELECT = (
     "ISSN,is-referenced-by-count"
 )
 
+# Crossref registers DOIs for far more than papers: a table or figure inside one
+# (`component`), encyclopedia entries, whole journals and issues. Named as what
+# to keep, so a type Crossref adds later stays out until someone wants it.
+# Repeating `type:` inside `filter` means OR.
+_TYPES = (
+    "journal-article",
+    "proceedings-article",
+    "posted-content",  # preprints
+    "book-chapter",
+    "dissertation",
+    "report",
+    "monograph",
+    "book",
+)
+
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _ABSTRACT_HEADING_RE = re.compile(r"^Abstract\s*[:.]?\s*", re.IGNORECASE)
@@ -79,6 +94,7 @@ def _params(query: str, max_results: int) -> dict[str, str | int]:
         "query.bibliographic": query,
         "rows": min(max_results, _MAX_ROWS),
         "select": _SELECT,
+        "filter": ",".join(f"type:{t}" for t in _TYPES),
     }
     mailto = _mailto()
     if mailto:
