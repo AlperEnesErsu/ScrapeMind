@@ -1,0 +1,17 @@
+{# An AI job under way. Polls until `ai_job_status` returns something else;
+   the replacement has no hx-trigger, so the polling ends by itself. #}
+<div id="{{ panel_id }}" class="{{ css }}" role="status"
+     hx-get="{{ url_for('scrape.ai_job_status', job_id=job.id, s=state) }}"
+     hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML">
+  <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
+  <span class="ms-2 small text-muted">
+    {%- if job.status == 'running' %}{{ _('Working on it…') }}{% else %}{{ _('Waiting for its turn…') }}{% endif -%}
+  </span>
+  {% if no_worker %}
+    <div class="small text-warning-emphasis mt-2" data-testid="ai-job-no-worker">
+      {{ _('The background worker is not running. This starts when it is back.') }}
+    </div>
+  {% elif job.kind != 'chat' %}
+    <div class="small text-muted mt-1">{{ _('You can leave this page; the result will be here when you return.') }}</div>
+  {% endif %}
+</div>

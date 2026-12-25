@@ -15,6 +15,7 @@ from flask_login import login_required
 
 from app.core.audit.middleware import log_action
 from app.core.auth.decorators import permission_required
+from app.extensions import db
 from app.modules.patent import service
 
 logger = structlog.get_logger()
@@ -107,6 +108,7 @@ def detail(doc_number: str):
         # Readings already paid for are shown on load; only a miss costs a call.
         explanations=_cached_explanations(document),
         ai_available=_ai_available(current_user),
+        claim_panels=_open_claim_jobs(document, current_user),
     )
 
 
@@ -138,6 +140,7 @@ def explain_claim(doc_number: str, number: int):
 
     from app.modules.patent import explain
     from app.modules.patent.models import PatentClaim
+    from app.modules.scrape import ai_jobs
 
     document = service.get_document(doc_number)
     if document is None:
@@ -149,21 +152,80 @@ def explain_claim(doc_number: str, number: int):
         return render_template("patent/_claim_explanation.html", claim=claim, ai_available=False)
 
     force = request.args.get("force") == "1"
-    reading = explain.get_or_generate(claim, user=current_user, force=force)
-    log_action(
-        "patent.claim_explained",
-        entity_type="patent",
-        entity_id=f"{document.doc_number}#{number}",
-        changes={"force": force, "ok": reading is not None},
-    )
+    if not force and explain.cached(claim) is not None:
+        return _claim_panel(claim)
+    claim_id = claim.id
+    job, error = ai_jobs.start(current_user, "claim", claim_id, {"force": force})
+    return _claim_panel(db.session.get(PatentClaim, claim_id), job=job, error=error)
+
+
+def _claim_panel(claim, *, job=None, error: str | None = None) -> str:
+    from app.modules.patent import explain
+    from app.modules.scrape import routes as scrape_routes
+
+    if job is not None and job.is_active:
+        return scrape_routes.render_pending(job, f"claim-explain-{claim.id}", "mt-1")
+    if job is not None:
+        error = job.error
     return render_template(
         "patent/_claim_explanation.html",
         claim=claim,
-        document=document,
-        reading=reading,
-        failed=reading is None,
+        document=claim.document,
+        reading=explain.cached(claim),
+        job_error=error,
         ai_available=True,
     )
+
+
+def _open_claim_jobs(document, user) -> dict[int, str]:
+    """Readings still being written, so reopening the page finds them."""
+    from app.modules.scrape import ai_jobs
+
+    claims = {c.id: c for c in document.claims}
+    jobs = ai_jobs.active_jobs(user, ["claim"], claims)
+    return {
+        claim_id: _claim_panel(claims[claim_id], job=job) for (_, claim_id), job in jobs.items()
+    }
+
+
+def _render_claim_job(job) -> str:
+    from app.modules.patent.models import PatentClaim
+
+    claim = db.session.get(PatentClaim, job.target_id)
+    return _claim_panel(claim, job=job) if claim is not None else ""
+
+
+def _run_claim_job(job, user) -> None:
+    from app.modules.patent import explain
+    from app.modules.patent.models import PatentClaim
+    from app.modules.scrape.ai_jobs import JobFailedError
+
+    claim = db.session.get(PatentClaim, job.target_id)
+    if claim is None:
+        raise JobFailedError("missing")
+    force = bool((job.params or {}).get("force"))
+    if not force and explain.cached(claim) is not None:
+        return
+    if explain.generate(claim, user=user) is None:
+        raise JobFailedError()
+    log_action(
+        "patent.claim_explained",
+        entity_type="patent",
+        entity_id=f"{claim.document.doc_number}#{claim.number}",
+        changes={"force": force},
+        user_id=user.id,
+    )
+
+
+def _register_ai_job() -> None:
+    from app.modules.scrape import ai_jobs
+    from app.modules.scrape import routes as scrape_routes
+
+    ai_jobs.register_runner("claim")(_run_claim_job)
+    scrape_routes.register_renderer("claim", _render_claim_job)
+
+
+_register_ai_job()
 
 
 @patent_bp.route("/<doc_number>/library", methods=["POST"])

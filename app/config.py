@@ -232,6 +232,10 @@ class BaseConfig:
     # 0.70 is the library's semantic-search value.
     PATENT_SEMANTIC_MAX_DISTANCE = float(os.getenv("PATENT_SEMANTIC_MAX_DISTANCE", "0.70"))
 
+    # AI requests one user may start per hour from the pages (analysis,
+    # translation, summary, chat, claim reading, novelty check). 0 = no limit.
+    AI_JOBS_PER_HOUR = int(os.getenv("AI_JOBS_PER_HOUR", "30"))
+
     # Audit log retention — rows older than this many days are purged by the
     # nightly `core.purge_audit_logs` task. 0 disables purging (keep forever).
     AUDIT_RETENTION_DAYS = int(os.getenv("AUDIT_RETENTION_DAYS", "180"))

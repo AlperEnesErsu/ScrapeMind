@@ -64,18 +64,22 @@ def get_or_generate(
     for a better answer, and losing the old one to a provider hiccup would
     leave the user with less than they had.
     """
-    from app.modules.scrape.ai_service import _model_label, explain_patent_claim
-
     existing = cached(claim)
     if existing is not None and not force:
         return existing
+    return generate(claim, user=user) or existing
+
+
+def generate(claim: PatentClaim, *, user=None) -> PatentClaimExplanation | None:
+    """Ask the model and store the reading; None, storing nothing, on failure."""
+    from app.modules.scrape.ai_service import _model_label, explain_patent_claim
 
     result = explain_patent_claim(claim, ancestor_chain(claim), user=user)
     if result is None:
-        logger.info("patent_claim_explain_failed", claim_id=claim.id, force=force)
-        return existing
+        logger.info("patent_claim_explain_failed", claim_id=claim.id)
+        return None
 
-    row = existing or PatentClaimExplanation(patent_claim_id=claim.id, target_lang=TARGET_LANG)
+    row = cached(claim) or PatentClaimExplanation(patent_claim_id=claim.id, target_lang=TARGET_LANG)
     row.plain = result["plain"]
     row.narrows = result["narrows"]
     row.terms = result["terms"]
