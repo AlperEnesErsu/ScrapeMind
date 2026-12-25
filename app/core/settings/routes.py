@@ -46,7 +46,7 @@ from app.core.settings.tab_registry import (
     tabs_for,
     workspace_title,
 )
-from app.extensions import db
+from app.extensions import db, limiter
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -283,10 +283,15 @@ def submit_email():
 @settings_bp.route("/profile/password", methods=["POST"])
 @login_required
 def submit_password():
+    from app.core.sessions.service import delete_all_sessions, get_current_key
+
     form = PasswordChangeForm()
     if form.validate_on_submit():
         ok, err = change_password(current_user, form.current_password.data, form.new_password.data)
         if ok:
+            # Someone changing their password may be doing it because another
+            # device is signed in; only this one stays.
+            delete_all_sessions(current_user, except_key=get_current_key())
             log_action("user.change_password", entity_type="user", entity_id=current_user.id)
             return _render_tab(
                 "password",
@@ -396,7 +401,20 @@ def security_enable():
     )
 
 
+def _second_factor_error() -> str | None:
+    """Check the posted code (TOTP or recovery). None when it is good."""
+    form = TotpCodeForm()
+    if not form.validate_on_submit():
+        return _("Code required.")
+    code = (form.code.data or "").strip()
+    if verify_totp(current_user.totp_secret, code) or consume_recovery_code(current_user, code):
+        return None
+    log_action("user.totp_failed", entity_type="user", entity_id=current_user.id)
+    return _("Code is invalid.")
+
+
 @settings_bp.route("/profile/security/disable", methods=["POST"])
+@limiter.limit("10 per minute")
 @login_required
 def security_disable():
     """Disable 2FA — requires a current TOTP code (or recovery code) as
@@ -405,19 +423,9 @@ def security_disable():
     if not current_user.is_totp_enabled:
         return _render_tab("security", **_security_ctx())
 
-    form = TotpCodeForm()
-    if not form.validate_on_submit():
-        return _render_tab(
-            "security", flash_msg=_("Code required."), flash_kind="danger", **_security_ctx()
-        )
-
-    code = (form.code.data or "").strip()
-    if not (
-        verify_totp(current_user.totp_secret, code) or consume_recovery_code(current_user, code)
-    ):
-        return _render_tab(
-            "security", flash_msg=_("Code is invalid."), flash_kind="danger", **_security_ctx()
-        )
+    error = _second_factor_error()
+    if error:
+        return _render_tab("security", flash_msg=error, flash_kind="danger", **_security_ctx())
 
     disable_totp(current_user)
     log_action("user.totp_disabled", entity_type="user", entity_id=current_user.id)
@@ -427,11 +435,20 @@ def security_disable():
 
 
 @settings_bp.route("/profile/security/recovery/regenerate", methods=["POST"])
+@limiter.limit("10 per minute")
 @login_required
 def security_recovery_regen():
-    """Mint fresh recovery codes. Old ones become useless immediately."""
+    """Mint fresh recovery codes. Old ones become useless immediately.
+
+    Asks for a code like `security_disable` does. A recovery code is accepted
+    there, so minting them freely would let a stolen session turn 2FA off in
+    two steps.
+    """
     if not current_user.is_totp_enabled:
         return _render_tab("security", **_security_ctx())
+    error = _second_factor_error()
+    if error:
+        return _render_tab("security", flash_msg=error, flash_kind="danger", **_security_ctx())
     codes = regenerate_recovery_codes(current_user)
     session[_SECURITY_FRESH_CODES] = codes
     log_action("user.totp_recovery_regen", entity_type="user", entity_id=current_user.id)

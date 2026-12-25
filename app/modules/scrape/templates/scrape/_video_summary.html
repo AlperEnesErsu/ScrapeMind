@@ -8,6 +8,7 @@
    4. Never generated                 → "Summarize transcript" button
 #}
 <div id="video-summary-panel">
+  {% include 'scrape/_ai_job_notice.html' %}
   {% if not ai_enabled %}
     {% include 'scrape/_ai_disabled.html' %}
   {% elif summary %}

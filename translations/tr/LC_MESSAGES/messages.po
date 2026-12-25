@@ -2510,6 +2510,10 @@ msgstr "Koleksiyon adı çok uzun."
 msgid "A collection with that name already exists."
 msgstr "Bu isimde bir koleksiyon zaten var."
 
+#: app/core/rbac/routes.py
+msgid "A role with that name already exists."
+msgstr "Bu adla bir rol zaten var."
+
 msgid "New collection"
 msgstr "Yeni koleksiyon"
 
@@ -3735,13 +3739,6 @@ msgstr "Dili değiştir"
 msgid "Citations"
 msgstr "Atıflar"
 
-msgid ""
-"Claude did not return a response. Please check your credentials or try "
-"again later."
-msgstr ""
-"Claude bir yanıt döndürmedi. Kimlik bilgilerini kontrol et ya da sonra "
-"tekrar dene."
-
 msgid "Collection sharing updated."
 msgstr "Koleksiyon paylaşımı güncellendi."
 
@@ -4963,6 +4960,39 @@ msgid ""
 msgstr ""
 "Doğrulanmış ORCID'i olan araştırmacılar OpenAlex ölçülerini takip "
 "ettikleri yazarlarla kıyaslayabilsin."
+
+msgid "Working on it…"
+msgstr "Hazırlanıyor…"
+
+msgid "Waiting for its turn…"
+msgstr "Sırada bekliyor…"
+
+msgid "The background worker is not running. This starts when it is back."
+msgstr "Arka plan işçisi çalışmıyor. Yeniden açıldığında bu iş başlar."
+
+msgid "You can leave this page; the result will be here when you return."
+msgstr "Sayfadan ayrılabilirsiniz; döndüğünüzde sonuç burada olur."
+
+msgid "You have reached the hourly limit for AI requests. Try again later."
+msgstr "Saatlik AI isteği sınırına ulaştınız. Daha sonra tekrar deneyin."
+
+msgid "This took too long and was stopped. Try again in a moment."
+msgstr "İşlem çok uzun sürdüğü için durduruldu. Biraz sonra tekrar deneyin."
+
+msgid ""
+"Background jobs are unavailable right now, so nothing was started. Try "
+"again later."
+msgstr ""
+"Arka plan işleri şu anda kullanılamıyor, işlem başlatılmadı. Daha sonra "
+"tekrar deneyin."
+
+msgid "The AI provider did not return a usable answer. Try again in a moment."
+msgstr ""
+"AI sağlayıcısı kullanılabilir bir yanıt vermedi. Biraz sonra tekrar "
+"deneyin."
+
+msgid "Too many requests. Try again in a while."
+msgstr "Çok fazla istek gönderildi. Biraz sonra tekrar deneyin."
 
 #~ msgid "Username or Email"
 #~ msgstr "Kullanıcı Adı"

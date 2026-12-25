@@ -153,6 +153,7 @@ def test_add_link_route_htmx(client, a_user, db, monkeypatch):
 
 def test_add_paper_from_url_uses_llm_summary_when_available(db, a_user, monkeypatch):
     """The LLM summary replaces the cleaned reader text when AI is enabled."""
+    monkeypatch.setattr("app.modules.scrape.ai_service.is_ai_enabled", lambda user=None: True)
 
     def mock_search_web(url):
         return [
@@ -182,6 +183,7 @@ def test_add_paper_from_url_uses_llm_summary_when_available(db, a_user, monkeypa
 
 def test_add_paper_from_url_survives_a_failing_summariser(db, a_user, monkeypatch):
     """A summariser blowing up must not cost the user the link."""
+    monkeypatch.setattr("app.modules.scrape.ai_service.is_ai_enabled", lambda user=None: True)
 
     def mock_search_web(url):
         return [

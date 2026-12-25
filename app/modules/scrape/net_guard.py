@@ -49,6 +49,10 @@ def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
         or ip.is_reserved
         or ip.is_multicast
         or ip.is_unspecified
+        # Catches what the flags above miss, 100.64.0.0/10 above all: shared
+        # carrier/VPC space, not "private" to Python, and home to at least one
+        # cloud's metadata service (100.100.100.200).
+        or not ip.is_global
     ):
         return True
     # IPv6 transition addresses smuggle an IPv4 address inside a "public"

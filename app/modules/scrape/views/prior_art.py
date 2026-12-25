@@ -63,11 +63,15 @@ def prior_art():
     """Live prior-art search over the patent sources, plus an optional LLM
     novelty assessment.
 
-    **Nothing here is persisted.** `service.search_patents_live` returns
+    **The search is not persisted.** `service.search_patents_live` returns
     payloads rather than Paper rows: someone checking twenty wordings of an
     invention would otherwise leave hundreds of rows in `papers` that no
     user's feed ever wanted, and EPO's fair-use terms are happier with a
     search that keeps nothing. Only the nightly keyword scan persists.
+
+    An assessment runs in the background, so its input (the idea and the
+    patents' titles and abstracts) sits in `ai_jobs` until it finishes, and the
+    answer until the nightly purge.
 
     The assessment is optional and its absence is not an error — the patent
     list is the part with evidentiary value; the LLM output is a reading aid
@@ -75,7 +79,8 @@ def prior_art():
     """
     from flask import current_app
 
-    from app.modules.scrape.ai_service import analyze_novelty, is_ai_enabled
+    from app.modules.scrape import ai_jobs
+    from app.modules.scrape.ai_service import is_ai_enabled
     from app.modules.scrape.forms import PriorArtForm
     from app.modules.scrape.service import patent_sources, search_patents_live
 
@@ -87,7 +92,7 @@ def prior_art():
         "ai_available": is_ai_enabled(current_user),
         "results": None,
         "per_source": {},
-        "assessment": None,
+        "novelty_panel": "",
         "terms": [],
         # The patent tracking module (Faz 8) searches claims and descriptions
         # of recent US grants locally. Offered here because the two searches
@@ -112,13 +117,18 @@ def prior_art():
         results, per_source = search_patents_live(terms)
         ctx.update(results=results, per_source=per_source, terms=terms)
 
-        if form.assess.data and results:
-            # A missing assessment must not cost the user their results, which
-            # are already in hand and are the useful half.
-            try:
-                ctx["assessment"] = analyze_novelty(idea, results, user=current_user)
-            except Exception:  # noqa: BLE001
-                logger.exception("prior_art_assessment_failed", user_id=current_user.id)
+        if form.assess.data and results and ctx["ai_available"]:
+            job, error = ai_jobs.start(
+                current_user,
+                "novelty",
+                ai_jobs.text_id(idea),
+                ai_jobs.novelty_params(idea, results),
+            )
+            ctx["novelty_panel"] = (
+                routes.render_novelty_job(job)
+                if job is not None
+                else render_template("scrape/_ai_job_notice.html", job_error=error)
+            )
 
         log_action("patents.prior_art_search", entity_type="patent_search", entity_id=None)
 

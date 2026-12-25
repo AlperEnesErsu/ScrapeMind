@@ -100,7 +100,7 @@ social, humanities, general) seçilir ve ilgi-farkında kaynak seçiciyi besler.
 | `semantic_scholar` | akademik | Opsiyonel `SEMANTIC_SCHOLAR_API_KEY` | **OR operatörü yok** → anahtar kelime başına 1 istek |
 | `pubmed` | akademik | Opsiyonel `NCBI_API_KEY` | esearch→efetch iki adım, OR ile tek sorgu |
 | `openalex` | akademik | Opsiyonel `OPENALEX_API_KEY` — canlıda gerekli: anahtarsız IP başına günlük 0,10 USD anonim bütçe (~100 arama) | OR ile tek sorgu; abstract `abstract_inverted_index` (kelime→pozisyon) olarak gelir, düz metne geri çevrilir. **Dergi kalitesinin birincil kaynağı**: gerçek `issn_l` + `cited_by_count` (Faz 5.3) |
-| `crossref` | akademik | Hayır (opsiyonel `CROSSREF_MAILTO` → polite pool) | **OR operatörü yok** → anahtar kelime başına 1 istek; DOI zorunlu (yoksa kayıt atlanır); abstract JATS XML (`<jats:p>...`) olarak gelir, düz metne çevrilir ve **kısmi** — çoğu yayıncı abstract yüklemiyor, bu kaynağın asıl değeri DOI + metadata zenginleştirme |
+| `crossref` | akademik | Hayır (opsiyonel `CROSSREF_MAILTO` → polite pool) | **OR operatörü yok** → anahtar kelime başına 1 istek; `filter=type:…` ile yalnızca okunabilir eser türleri istenir (tablo/şekil DOI'leri `component` olarak gelir, akışa girmez); DOI zorunlu (yoksa kayıt atlanır); abstract JATS XML (`<jats:p>...`) olarak gelir, düz metne çevrilir ve **kısmi** — çoğu yayıncı abstract yüklemiyor, bu kaynağın asıl değeri DOI + metadata zenginleştirme |
 | `openai_blog`, `google_ai_blog`, `deepmind_blog`, `huggingface_blog` | besleme | Hayır | Küratörlü, **global** yutulur |
 | `youtube_reach` | besleme | Hayır | `yt-dlp` CLI/Python modülü (`sys.executable`), `kind="video"` |
 | `github_reach` | besleme | Hayır (`gh` CLI opsiyonel) | `gh` CLI repo araması (`FileNotFoundError` korumalı), `kind="github"` |
@@ -396,12 +396,20 @@ bu tabloyu okur.
 kullanıcıya "sıradaki tarama 03:27" diyoruz ve bunun doğru olması gerekiyor.
 
 Worker ayrımı ([docker-compose.yml](../docker/docker-compose.yml)):
-- `worker` — `-Q celery,scrape,llm -c 4`, prefork. `celery` kuyruğu listede **kalmalı**:
+- `worker` — `-Q celery,scrape,llm,ai -c 4`, prefork. `celery` kuyruğu listede **kalmalı**:
   varsayılan kuyruk odur, `TASK_ROUTES`'ta adı geçmeyen her task oradan tüketilir.
 - `worker-io` — `-Q io -P threads -c 16`. Besleme çekmek saf ağ beklemesi; hem `requests`
   hem `psycopg2` beklerken GIL'i bırakır, 16 thread 16 yavaş beslemeyi tek proseste
   bindirir. (gevent değil: psycopg2 C eklentisi hub'ı bloklar.)
 - `beat` — **tek replika**. Zamanlama yerel dosyada, ikinci beat her şeyi çift tetikler.
+
+`ai` kuyruğu, birinin ekranda beklediği işler içindir (`ai.run_job`): analiz, çeviri,
+video özeti, sohbet, istem okuma, yenilik değerlendirmesi. `llm`'den ayrı, çünkü gece
+kuyruğa giren özetler bekleyen kullanıcının önüne geçmemeli. Kuyruk ayrı olsa da slotlar
+ortak: worker'ın bütün slotları uzun taramalarla doluysa iş yine bekler. Durum `ai_jobs`
+tablosunda; sayfa onu yoklar, yenilenince kaldığı yerden sürer. **Worker çalışmıyorsa bu
+özellikler sonuç vermez**, sayfa bunu yazar. Kullanıcı başına saatlik sınır
+`AI_JOBS_PER_HOUR` (0 = sınırsız). Mantık: `app/modules/scrape/ai_jobs.py`.
 
 ---
 

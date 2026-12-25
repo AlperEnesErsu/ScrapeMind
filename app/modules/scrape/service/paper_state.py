@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy import desc
+from sqlalchemy.orm import contains_eager
 
 from app.core.models.user import User
 from app.extensions import db
@@ -135,6 +136,9 @@ def list_all_notes(user: User, *, limit: int = 100) -> list[PaperNote]:
     return (
         PaperNote.query.join(UserPaper, PaperNote.user_paper_id == UserPaper.id)
         .filter(UserPaper.user_id == user.id)
+        # The join is already there; without this each note fetched its paper
+        # again on its own.
+        .options(contains_eager(PaperNote.user_paper))
         .order_by(desc(PaperNote.created_at))
         .limit(limit)
         .all()

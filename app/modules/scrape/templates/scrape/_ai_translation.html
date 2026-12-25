@@ -4,6 +4,7 @@
    3. Cached translation present     → translated title + abstract
 #}
 <div id="ai-translation-panel">
+  {% include 'scrape/_ai_job_notice.html' %}
   {% if not ai_enabled %}
     {% include 'scrape/_ai_disabled.html' %}
   {% elif translation %}

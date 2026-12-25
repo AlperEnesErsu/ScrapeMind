@@ -190,9 +190,10 @@ def search():
         quartile = ""
     date_from = _parse_date(request.args.get("from"))
     date_to = _parse_date(request.args.get("to"))
-    # Make the "to" date inclusive of the whole day.
+    # Make the "to" date inclusive of the whole day. Added in one step: going
+    # through the next midnight overflows on 9999-12-31.
     if date_to is not None:
-        date_to = date_to + timedelta(days=1) - timedelta(seconds=1)
+        date_to = date_to + timedelta(hours=23, minutes=59, seconds=59)
     page = request.args.get("page", 1, type=int)
 
     query = search_user_papers_query(
@@ -275,7 +276,9 @@ def _get_own_collection_or_404(collection_id: int):
 @login_required
 def collections():
     return render_template(
-        "library/collections.html", collections=cs.list_collections(current_user)
+        "library/collections.html",
+        collections=cs.list_collections(current_user),
+        paper_counts=cs.paper_counts(current_user),
     )
 
 

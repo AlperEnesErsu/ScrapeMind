@@ -71,6 +71,15 @@ class User(UserMixin, BaseModel):
             return True
         return self.is_locked and not self.locked_until
 
+    @property
+    def can_sign_in(self) -> bool:
+        """Whether any login path may complete for this account.
+
+        Password login checks this inside its strategy; OAuth and the 2FA step
+        reach the login by other routes and have to ask for themselves.
+        """
+        return self.is_active and not self.is_deleted and not self.effective_is_locked
+
     def get_id(self) -> str:
         return str(self.id)
 

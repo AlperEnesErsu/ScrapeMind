@@ -1311,6 +1311,22 @@ def test_crossref_requests_the_quality_fields(monkeypatch):
     assert "is-referenced-by-count" in seen["select"]
 
 
+def test_crossref_asks_only_for_works_someone_can_read(monkeypatch):
+    """Crossref gives DOIs to tables, figures, encyclopedia entries and whole
+    journals too. "Table 1: Overview of ..." reached a user's feed as a paper."""
+    seen = {}
+
+    def fake_get(url, **kwargs):
+        seen.update(kwargs["params"])
+        return _fake_response(json_data={"message": {"items": []}})
+
+    monkeypatch.setattr(cr.requests, "get", fake_get)
+    cr.search("x")
+    types = {part.removeprefix("type:") for part in seen["filter"].split(",")}
+    assert {"journal-article", "proceedings-article", "posted-content", "dissertation"} <= types
+    assert not types & {"component", "reference-entry", "journal", "journal-issue", "other"}
+
+
 def test_crossref_skips_records_without_doi():
     assert cr._to_payload({**_CR_ITEM, "DOI": None}) is None
     assert cr._to_payload({**_CR_ITEM, "DOI": "not-a-doi"}) is None

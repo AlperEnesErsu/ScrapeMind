@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -93,6 +94,12 @@ class BaseConfig:
     # next to SESSION_COOKIE_SECURE, so the two cannot drift apart.
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
+
+    # "Remember me" makes the session cookie itself last this long (sliding:
+    # renewed on every request) instead of issuing Flask-Login's remember
+    # cookie. That cookie holds only a user id, so nothing could revoke it --
+    # see `_register_session_guard`.
+    PERMANENT_SESSION_LIFETIME = timedelta(days=31)
 
     # `RATELIMIT_STORAGE_URI`, not `..._URL`. Flask-Limiter renamed the key and
     # reads only the URI spelling -- so the old one sat in this file being set,
@@ -224,6 +231,10 @@ class BaseConfig:
     # what keeps a query with no real match from filling the page with noise.
     # 0.70 is the library's semantic-search value.
     PATENT_SEMANTIC_MAX_DISTANCE = float(os.getenv("PATENT_SEMANTIC_MAX_DISTANCE", "0.70"))
+
+    # AI requests one user may start per hour from the pages (analysis,
+    # translation, summary, chat, claim reading, novelty check). 0 = no limit.
+    AI_JOBS_PER_HOUR = int(os.getenv("AI_JOBS_PER_HOUR", "30"))
 
     # Audit log retention — rows older than this many days are purged by the
     # nightly `core.purge_audit_logs` task. 0 disables purging (keep forever).

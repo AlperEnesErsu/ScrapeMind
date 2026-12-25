@@ -2500,6 +2500,10 @@ msgstr "Collection name is too long."
 msgid "A collection with that name already exists."
 msgstr "A collection with that name already exists."
 
+#: app/core/rbac/routes.py
+msgid "A role with that name already exists."
+msgstr "A role with that name already exists."
+
 msgid "New collection"
 msgstr "New collection"
 
@@ -3706,13 +3710,6 @@ msgstr "Change language"
 
 msgid "Citations"
 msgstr "Citations"
-
-msgid ""
-"Claude did not return a response. Please check your credentials or try "
-"again later."
-msgstr ""
-"Claude did not return a response. Please check your credentials or try "
-"again later."
 
 msgid "Collection sharing updated."
 msgstr "Collection sharing updated."
@@ -4926,6 +4923,37 @@ msgid ""
 msgstr ""
 "Let researchers with a verified ORCID compare their OpenAlex metrics with"
 " the authors they follow."
+
+msgid "Working on it…"
+msgstr "Working on it…"
+
+msgid "Waiting for its turn…"
+msgstr "Waiting for its turn…"
+
+msgid "The background worker is not running. This starts when it is back."
+msgstr "The background worker is not running. This starts when it is back."
+
+msgid "You can leave this page; the result will be here when you return."
+msgstr "You can leave this page; the result will be here when you return."
+
+msgid "You have reached the hourly limit for AI requests. Try again later."
+msgstr "You have reached the hourly limit for AI requests. Try again later."
+
+msgid "This took too long and was stopped. Try again in a moment."
+msgstr "This took too long and was stopped. Try again in a moment."
+
+msgid ""
+"Background jobs are unavailable right now, so nothing was started. Try "
+"again later."
+msgstr ""
+"Background jobs are unavailable right now, so nothing was started. Try "
+"again later."
+
+msgid "The AI provider did not return a usable answer. Try again in a moment."
+msgstr "The AI provider did not return a usable answer. Try again in a moment."
+
+msgid "Too many requests. Try again in a while."
+msgstr "Too many requests. Try again in a while."
 
 #~ msgid "Username or Email"
 #~ msgstr "Username"

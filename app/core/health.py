@@ -51,7 +51,7 @@ WORKER_BEAT_INTERVAL = 30  # seconds
 WORKER_STALE_AFTER = 100  # seconds
 
 #: Queues declared in `app/tasks/__init__.py:TASK_ROUTES`, plus the default.
-_QUEUES = ("celery", "io", "scrape", "llm")
+_QUEUES = ("celery", "io", "scrape", "llm", "ai")
 
 OK = "ok"
 DOWN = "down"

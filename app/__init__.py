@@ -424,6 +424,14 @@ def _init_logging(app: Flask) -> None:
 def _register_session_guard(app: Flask) -> None:
     """Her istekte session key geçerliliğini kontrol eder."""
 
+    from flask import g, redirect, url_for
+    from flask_login import user_loaded_from_cookie
+
+    # weak=False: nothing else holds a reference to this function.
+    @user_loaded_from_cookie.connect_via(app, weak=False)
+    def _note_remember_cookie(_sender, **_extra):
+        g.restored_from_remember_cookie = True
+
     @app.before_request
     def _check_session():
         from flask_login import current_user, logout_user
@@ -434,14 +442,18 @@ def _register_session_guard(app: Flask) -> None:
 
         key = get_current_key()
         if key is None:
-            # Eski oturum (session tracking öncesi) — geçerli say, key üret
+            # Flask-Login's remember cookies hold only a user id, so they
+            # outlived password resets, "sign out" and admin locks. They are no
+            # longer issued; refuse the ones still in browsers (logout_user
+            # also clears the cookie).
+            if g.get("restored_from_remember_cookie"):
+                logout_user()
+                return redirect(url_for("auth.login"))
             return
         record = touch_session(key, expected_user_id=current_user.id)
         if record is None:
             # Oturum revoke edilmiş
             logout_user()
-            from flask import redirect, url_for
-
             return redirect(url_for("auth.login"))
 
 
@@ -552,10 +564,38 @@ def _register_blueprints(app: Flask) -> None:
 
 
 def _register_error_handlers(app: Flask) -> None:
-    from flask import jsonify, render_template, request
+    from flask import abort, jsonify, render_template, request
+    from sqlalchemy.exc import DataError
 
     def _wants_json() -> bool:
         return request.path.startswith("/api/")
+
+    @app.before_request
+    def _refuse_nul_characters():
+        """Postgres text cannot hold NUL, so one in a search box was a 500.
+
+        Only form and query values: a file upload is bytes and may hold them.
+        """
+        if any("\x00" in value for value in request.values.values()):
+            abort(400)
+
+    @app.errorhandler(400)
+    def bad_request(e):
+        if _wants_json():
+            return jsonify({"error": {"code": "bad_request", "message": "Bad request."}}), 400
+        return e
+
+    @app.errorhandler(DataError)
+    def value_out_of_range(e):
+        """The database refused a value: ?page=99999999999999999999, or text
+        longer than its column. The request is wrong, not the server. Logged,
+        because a form reaching this is missing a validator.
+        """
+        db.session.rollback()
+        logger.warning("value_refused_by_database", path=request.path, error=str(e.orig))
+        if _wants_json():
+            return jsonify({"error": {"code": "bad_request", "message": "Bad request."}}), 400
+        return render_template("errors/404.html"), 400
 
     @app.errorhandler(403)
     def forbidden(e):

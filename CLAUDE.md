@@ -273,6 +273,10 @@ Gerekçeler: `docs/HANDOVER.md §5` · Faz 5 detayı: `docs/PHASE5.md`
 - **Video transkripti saklanmaz** — `VideoSummary` yalnızca özeti ve `transcript_chars`
   sayacını tutar (`docs/SCRAPING.md §11` telif sınırı). `paper_id` üzerinde tekil, yani
   dil başına cache yok — feed'de N+1 olmasın diye bilinçli
+- **Sayfadan istenen AI işi isteğin içinde koşmaz**, `scrape/ai_jobs.py` üzerinden `ai`
+  kuyruğuna gider. Yeni tür = `register_runner` + `register_renderer`. İstek sırasında
+  `_call_llm` çağırma. Tek istisna canlı aramadaki sorgu çevirisi. Worker'ın `-Q`
+  listesinde `ai` yoksa iş hiç başlamaz (testi var).
 - **Yeni Celery task modülü `app/tasks/__init__.py`'deki import satırına eklenmezse**
   worker task'ı hiç görmez, hata da vermez. `TASK_ROUTES` girdisi de gerekir
 

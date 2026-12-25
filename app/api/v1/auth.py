@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from flask import request
-
 from app.api.v1 import api_v1_bp
 from app.api.v1.errors import error_response
+from app.api.v1.payload import read_payload
 from app.api.v1.tokens import (
     REFRESH,
     decode_token,
@@ -19,11 +18,6 @@ from app.core.auth.strategies.local import LocalAuthStrategy
 from app.core.auth.totp_service import consume_recovery_code, verify_totp
 from app.core.models.user import User
 from app.extensions import limiter
-
-
-def _payload():
-    """Accept either a JSON body or classic form encoding."""
-    return request.get_json(silent=True) or request.form
 
 
 def _load_refresh(token: str):
@@ -66,7 +60,7 @@ def _load_refresh(token: str):
 @api_v1_bp.route("/auth/token", methods=["POST"])
 @limiter.limit("10 per minute")
 def issue_token():
-    data = _payload()
+    data = read_payload()
     username = (data.get("username") or "").strip()
     password = data.get("password") or ""
     otp = (data.get("otp_code") or "").strip()
@@ -103,7 +97,7 @@ def issue_token():
 @api_v1_bp.route("/auth/refresh", methods=["POST"])
 @limiter.limit("30 per minute")
 def refresh_token():
-    data = _payload()
+    data = read_payload()
     token = (data.get("refresh_token") or "").strip()
     if not token:
         return error_response(422, "missing_token", "refresh_token is required.")
@@ -132,7 +126,7 @@ def logout():
     """Revoke a single refresh token. Idempotent: an already-revoked or
     expired token still reports success — the caller's goal (this token is
     dead) holds either way, and saying otherwise only leaks token state."""
-    data = _payload()
+    data = read_payload()
     token = (data.get("refresh_token") or "").strip()
     if not token:
         return error_response(422, "missing_token", "refresh_token is required.")

@@ -17,7 +17,12 @@
 
 services:
   db:
-    image: postgres:17-alpine
+    # pgvector, not plain postgres: the migrations run CREATE EXTENSION vector,
+    # which the stock image does not ship, so the web container would stop at its
+    # first `flask db upgrade`. Same image as dev and CI. Coming from the alpine
+    # image, dump and restore rather than reusing the volume -- the two are built
+    # on different C libraries and sort text differently (docs/DEPLOYMENT.md §5).
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set in .env.prod}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env.prod}
@@ -87,7 +92,7 @@ services:
     # digest.run_for_user -> llm) pile up unconsumed and the nightly scan,
     # feed ingestion and digest silently never run. Dev splits the same queues
     # across worker/worker-io; a single-VM prod box runs one worker for all.
-    command: celery -A app.tasks worker -Q celery,io,scrape,llm --loglevel=info --concurrency=2
+    command: celery -A app.tasks worker -Q celery,io,scrape,llm,ai --loglevel=info --concurrency=2
     restart: unless-stopped
     depends_on:
       db:
@@ -105,7 +110,11 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-scrapemind}
       REDIS_URL: redis://redis:6379/0
     entrypoint: []
-    command: celery -A app.tasks beat --loglevel=info
+    # The schedule file goes to the one directory the app user can write, on a
+    # volume so a rebuild does not forget when each task last ran.
+    command: celery -A app.tasks beat -s /app/run/celerybeat-schedule --loglevel=info
+    volumes:
+      - beat_state:/app/run
     restart: unless-stopped
     depends_on:
       redis:
@@ -114,3 +123,4 @@ services:
 volumes:
   pg_data:
   uploads:
+  beat_state:

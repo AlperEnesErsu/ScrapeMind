@@ -104,7 +104,7 @@ def run_for_user(self, user_id: int, period: str = "daily") -> dict:
             add_notification(
                 user.id,
                 title=title,
-                message=f"{preview} /dashboard",
+                message=preview,
             )
 
             # Dispatch email digest if recipient email is available
@@ -122,7 +122,7 @@ def run_for_user(self, user_id: int, period: str = "daily") -> dict:
                     f"{greeting}\n\n"
                     f"{digest.summary}\n\n"
                     f"{call_to_action}\n"
-                    f"{base_url}/dashboard\n\n"
+                    f"{base_url}/\n\n"
                     f"{signoff}"
                 )
                 try:
