@@ -13,9 +13,9 @@ from app.core.audit.middleware import log_action
 from app.modules.scrape import routes
 from app.modules.scrape.routes import scrape_bp
 from app.modules.scrape.service import (
+    FEED_SORTS,
     count_user_papers,
     get_user_paper,
-    list_user_papers,
     mark_seen,
 )
 
@@ -58,33 +58,81 @@ def _render_card(link, *, flash_msg=None, flash_kind=None):
 # ----------------------------------------------------------------------------
 
 
+#: Kinds the Discover filter knows how to name (`feed.html` holds the labels).
+_FEED_KINDS = ("paper", "news", "video", "github", "link", "patent", "social")
+_FEED_TABS = ("discover", "favorites", "dismissed")
+_FEED_PER_PAGE = 25
+#: Keeps OFFSET inside what Postgres accepts for a hand-typed page number.
+_FEED_MAX_PAGE = 100_000
+
+
+def _feed_filters() -> dict:
+    """The feed's filters from the query string. Choices with a fixed set of
+    values fall back to "not set"; source and interest are the reader's own
+    data, so they are kept and the page shows them even when nothing matches."""
+
+    def choice(name: str, allowed) -> str:
+        value = request.args.get(name, "").strip()
+        return value if value in allowed else ""
+
+    return {
+        "q": request.args.get("q", "").strip(),
+        "semantic": request.args.get("semantic") == "1",
+        "source": request.args.get("source", "").strip(),
+        "keyword": request.args.get("keyword", "").strip(),
+        "kind": choice("kind", _FEED_KINDS),
+        "quartile": choice("quartile", ("Q1", "Q2", "Q3", "Q4")),
+        "unseen": request.args.get("unseen") == "1",
+        "sort": choice("sort", FEED_SORTS),
+    }
+
+
 @scrape_bp.route("/")
 @login_required
 def feed():
     from app.modules.academic.service import list_user_keywords
-    from app.modules.scrape.service import scan_status_context, sources_card_context
+    from app.modules.scrape.service import (
+        feed_filter_options,
+        feed_papers_query,
+        scan_status_context,
+        sources_card_context,
+    )
 
     view = request.args.get("view", "discover")
     if view not in {"discover", "favorites", "dismissed", "all"}:
         view = "discover"
-    q = request.args.get("q", "").strip()
-    semantic = request.args.get("semantic") == "1"
-    rows = list_user_papers(current_user, limit=100, view=view, q=q or None, semantic=semantic)
-    counts = {
-        "discover": count_user_papers(current_user, view="discover"),
-        "favorites": count_user_papers(current_user, view="favorites"),
-    }
+    filters = _feed_filters()
+
+    query = feed_papers_query(current_user, view=view, **filters)
+    page = min(max(request.args.get("page", 1, type=int), 1), _FEED_MAX_PAGE)
+    results = query.paginate(page=page, per_page=_FEED_PER_PAGE, error_out=False)
+    if results.pages and page > results.pages:
+        # Hiding the last page's cards shortens the list under the reader.
+        results = query.paginate(page=results.pages, per_page=_FEED_PER_PAGE, error_out=False)
+
+    options = feed_filter_options(current_user, view)
+    # A filter that matches nothing here still has to show in its select.
+    for name, key in (("source", "sources"), ("keyword", "keywords"), ("kind", "kinds")):
+        if filters[name] and filters[name] not in options[key]:
+            options[key].append(filters[name])
+
     return render_template(
         "scrape/feed.html",
-        rows=rows,
+        results=results,
         view=view,
-        counts=counts,
-        q=q,
-        semantic=semantic,
-        user_keywords=list_user_keywords(current_user),
-        # For the sidebar `_sources_card.html`, which shows the next-scan time
-        # and the custom-feed counts. The scrape control itself lives in the
-        # dashboard header, not here.
+        counts={v: count_user_papers(current_user, view=v) for v in _FEED_TABS},
+        filters=filters,
+        options=options,
+        # Set filters only, for links that must carry them (tabs, clear).
+        filter_args={k: "1" if v is True else v for k, v in filters.items() if v},
+        # An order or a ranking mode narrows nothing; these do.
+        is_filtered=any(v for k, v in filters.items() if k not in ("sort", "semantic")),
+        folded_filter_count=sum(
+            bool(filters[k]) for k in ("source", "keyword", "kind", "quartile", "unseen")
+        ),
+        has_interests=bool(list_user_keywords(current_user)),
+        # `_sources_card.html`, folded behind "Manage sources": the next-scan
+        # time and the custom-feed counts.
         **scan_status_context(current_user),
         **sources_card_context(current_user),
     )
@@ -266,12 +314,7 @@ def detail(user_paper_id: int):
     to know about ai_service — anything missing just renders the "not yet"
     state plus a "Generate" button that hits the HTMX trigger endpoint.
     """
-    from app.modules.scrape.ai_service import (
-        get_analysis,
-        get_translation,
-        get_video_summary,
-        is_ai_enabled,
-    )
+    from app.modules.scrape.ai_service import is_ai_enabled
 
     link = get_user_paper(current_user, user_paper_id)
     if link is None:
@@ -293,23 +336,20 @@ def detail(user_paper_id: int):
             .all()
         )
 
+    ai_enabled = is_ai_enabled(current_user)
+    panels = {"tr": ["translation"], "ai": ["analysis"]}.get(mode, [])
+    if mode == "ai" and link.paper.kind == "video":
+        panels.append("video_summary")
+
     template = "scrape/_detail_content.html" if routes._is_htmx() else "scrape/detail.html"
     return render_template(
         template,
         r=link,
         mode=mode,
-        ai_enabled=is_ai_enabled(current_user),
-        translation=get_translation(link.paper) if mode == "tr" else None,
-        analysis=get_analysis(link.paper) if mode == "ai" else None,
-        # Cache-only lookup — a GET never attempts generation, so there is no
-        # "no transcript" signal here, only "cached" vs "not generated yet".
-        # `no_transcript` (the route below sets it) is a transient result of
-        # a POST attempt, not persisted state, so it's always False on load.
-        summary=(
-            get_video_summary(link.paper) if mode == "ai" and link.paper.kind == "video" else None
-        ),
-        no_transcript=False,
+        ai_enabled=ai_enabled,
+        ai_panels=routes.open_paper_panels(link, panels, ai_enabled=ai_enabled),
         chat_messages=chat_messages,
+        chat_pending=routes.open_chat_jobs(chat_messages),
     )
 
 
@@ -330,12 +370,15 @@ def citation_graph(user_paper_id: int):
 @scrape_bp.route("/<int:user_paper_id>/citation-graph/add", methods=["POST"])
 @login_required
 def add_citation_paper(user_paper_id: int):
-    """Add a paper found in the citation graph into user's library."""
-    from datetime import UTC, datetime
+    """Add a paper found in the citation graph into user's library.
 
-    from app.modules.scrape.doi import normalize_doi
+    The browser sends only the node's id; the record comes from the graph the
+    server fetched. `papers` is shared between users, so a title, DOI or link
+    taken from the request would be served to everyone whose scan later
+    matches the same DOI.
+    """
+    from app.modules.scrape.citation_service import graph_node_payload
     from app.modules.scrape.service import link_user_paper, upsert_paper
-    from app.modules.scrape.sources.payload import PaperPayload
 
     link = get_user_paper(current_user, user_paper_id)
     if link is None:
@@ -343,45 +386,10 @@ def add_citation_paper(user_paper_id: int):
 
     body = request.get_json(silent=True)
     data = body if isinstance(body, dict) else request.form
-    title = str(data.get("title") or "").strip()
-    if not title:
-        return jsonify({"status": "error", "message": "Title is required"}), 400
-
-    raw_doi = data.get("doi")
-    norm_doi = normalize_doi(raw_doi) if raw_doi else None
-
-    raw_year = data.get("year")
-    pub_date = None
-    if raw_year:
-        try:
-            pub_date = datetime(int(raw_year), 1, 1, tzinfo=UTC)
-        except (ValueError, TypeError):
-            pass
-
-    authors_val = data.get("authors")
-    if isinstance(authors_val, str):
-        authors = [a.strip() for a in authors_val.split(",") if a.strip()]
-    elif isinstance(authors_val, list):
-        authors = [str(a).strip() for a in authors_val if str(a).strip()]
-    else:
-        authors = []
-
-    ext_id = data.get("id") or norm_doi or f"cit_{abs(hash(title)) % 10000000}"
-    url = data.get("url") or (f"https://doi.org/{norm_doi}" if norm_doi else None)
-
-    payload = PaperPayload(
-        source="openalex",
-        external_id=str(ext_id),
-        title=title,
-        abstract=None,
-        authors=authors,
-        url=url,
-        pdf_url=None,
-        published_at=pub_date,
-        categories=[venue] if (venue := data.get("venue")) else [],
-        kind="paper",
-        doi=norm_doi,
-    )
+    payload = graph_node_payload(link.paper, data.get("id"))
+    if payload is None:
+        # No message: the page falls back to its own translated one.
+        return jsonify({"status": "error"}), 404
 
     paper = upsert_paper(payload)
     new_link, created = link_user_paper(current_user, paper, matched_keyword="citation_graph")
@@ -428,9 +436,10 @@ def similar(user_paper_id: int):
 @scrape_bp.route("/<int:user_paper_id>/chat", methods=["POST"])
 @login_required
 def send_chat_message(user_paper_id: int):
-    """RAG Chat endpoint to ask Claude a question about the paper."""
+    """Queue a question about the paper; the answer arrives through the poll."""
     from app.extensions import db
-    from app.modules.scrape.ai_service import ask_paper, is_ai_enabled
+    from app.modules.scrape import ai_jobs
+    from app.modules.scrape.ai_service import is_ai_enabled
     from app.modules.scrape.models import PaperChatMessage
 
     link = get_user_paper(current_user, user_paper_id)
@@ -443,161 +452,49 @@ def send_chat_message(user_paper_id: int):
     if not question:
         return "", 204
 
-    # 1. Save user question to DB
-    user_msg = PaperChatMessage(user_paper_id=link.id, role="user", content=question)
-    db.session.add(user_msg)
-    db.session.commit()
+    message = PaperChatMessage(user_paper_id=link.id, role="user", content=question)
+    db.session.add(message)
+    db.session.flush()
+    job, _error = ai_jobs.start(current_user, "chat", message.id)
+    if job is None:
+        # Nothing was saved. An error status keeps the question in the box;
+        # the page shows the reason as a toast.
+        return "", 429
 
-    # 2. Get chat history for Claude context
-    history_rows = (
-        PaperChatMessage.query.filter_by(user_paper_id=link.id)
-        .order_by(PaperChatMessage.created_at.asc())
-        .all()
-    )
-    history = [{"role": m.role, "content": m.content} for m in history_rows[:-1]]
-
-    # 3. Call the resolved LLM to get an answer
-    answer = ask_paper(link.paper, question, history=history, user=current_user)
-    if not answer:
-        answer = _(
-            "Claude did not return a response. Please check your credentials or try again later."
-        )
-
-    # 4. Save Claude response to DB
-    assistant_msg = PaperChatMessage(user_paper_id=link.id, role="assistant", content=answer)
-    db.session.add(assistant_msg)
-    db.session.commit()
-
-    log_action(
-        "paper.chat_message_sent",
-        entity_type="user_paper",
-        entity_id=str(link.id),
-        changes={"question_length": len(question), "answer_length": len(answer)},
-    )
-
-    # 5. Return both messages for HTMX to append to the chat log. Render via
-    #    Jinja so the user's question and Claude's answer are auto-escaped —
-    #    interpolating them into raw HTML here would be a stored-XSS hole
-    #    (a question containing <script> would execute on every reload).
+    # Rendered through Jinja so both texts are escaped: raw HTML here would be
+    # a stored-XSS hole.
     return render_template(
-        "scrape/_chat_message.html", role="user", content=user_msg.content
-    ) + render_template(
-        "scrape/_chat_message.html", role="assistant", content=assistant_msg.content
-    )
+        "scrape/_chat_message.html", role="user", content=question
+    ) + routes.render_chat_job(job)
+
+
+def _generate(kind: str, user_paper_id: int):
+    from app.modules.scrape.ai_service import is_ai_enabled
+
+    link = get_user_paper(current_user, user_paper_id)
+    if link is None:
+        abort(404)
+    if not is_ai_enabled(current_user):
+        return render_template("scrape/_ai_disabled.html", kind=kind)
+    return routes.request_paper_panel(kind, link, force=request.args.get("force") == "1")
 
 
 @scrape_bp.route("/<int:user_paper_id>/analysis", methods=["POST"])
 @login_required
 def generate_analysis_route(user_paper_id: int):
-    """HTMX: trigger Claude analysis. Swaps the AI mode panel with the
-    rendered result. `?force=1` re-runs the cache."""
-    from app.modules.scrape.ai_service import (
-        get_or_generate_analysis,
-        is_ai_enabled,
-    )
-
-    link = get_user_paper(current_user, user_paper_id)
-    if link is None:
-        abort(404)
-    if not is_ai_enabled(current_user):
-        return render_template("scrape/_ai_disabled.html", kind="analysis")
-    force = request.args.get("force") == "1"
-    analysis = get_or_generate_analysis(link.paper, force=force, user=current_user)
-    log_action(
-        "paper.analysis_generated",
-        entity_type="paper",
-        entity_id=str(link.paper.id),
-        changes={"force": force, "ok": analysis is not None},
-    )
-    return render_template("scrape/_ai_analysis.html", r=link, analysis=analysis)
+    """HTMX: the AI analysis panel. `?force=1` ignores the cached one."""
+    return _generate("analysis", user_paper_id)
 
 
 @scrape_bp.route("/<int:user_paper_id>/video-summary", methods=["POST"])
 @login_required
 def generate_video_summary_route(user_paper_id: int):
-    """HTMX: fetch this video's transcript (yt-dlp subprocess) and summarize
-    it via the resolved LLM. Swaps the video-summary panel with the result.
-    `?force=1` re-fetches the transcript and re-runs the cache.
-
-    Cost/latency note: unlike generate_analysis_route (one LLM call),
-    fetch_transcript shells out to yt-dlp (`_YTDLP_TIMEOUT = 30`s in
-    youtube_channel_source.py) *before* the LLM call, both blocking this web
-    worker synchronously — a request here can take ~10-30s longer than the
-    plain analysis route. That's the same "no Celery hop for a single-paper,
-    user-triggered action" trade-off the analysis route already accepts, just
-    a slower instance of it; the template's hx-disabled-elt + hx-indicator
-    are what keep a user from firing a second yt-dlp subprocess by
-    double-clicking while the first is still running.
-    """
-    from app.modules.scrape.ai_service import (
-        generate_video_summary,
-        get_video_summary,
-        is_ai_enabled,
-    )
-    from app.modules.scrape.sources.youtube_channel_source import fetch_transcript
-
-    link = get_user_paper(current_user, user_paper_id)
-    if link is None:
-        abort(404)
-    if not is_ai_enabled(current_user):
-        return render_template("scrape/_ai_disabled.html", kind="video_summary")
-
-    force = request.args.get("force") == "1"
-    if not force:
-        cached = get_video_summary(link.paper)
-        if cached is not None:
-            # Cache hit — never shell out to yt-dlp just to throw the
-            # transcript away.
-            return render_template(
-                "scrape/_video_summary.html",
-                r=link,
-                summary=cached,
-                no_transcript=False,
-                ai_enabled=True,
-            )
-
-    transcript = fetch_transcript(link.paper.external_id)
-    summary = generate_video_summary(link.paper, transcript, user=current_user)
-    # No captions vs. a generation failure both come back as None from
-    # generate_video_summary — distinguish them so the template can tell the
-    # user "this video has no captions" instead of a generic retry prompt.
-    no_transcript = summary is None and not transcript
-    log_action(
-        "paper.video_summary_generated",
-        entity_type="paper",
-        entity_id=str(link.paper.id),
-        changes={"force": force, "ok": summary is not None, "no_transcript": no_transcript},
-    )
-    return render_template(
-        "scrape/_video_summary.html",
-        r=link,
-        summary=summary,
-        no_transcript=no_transcript,
-        ai_enabled=True,
-    )
+    """HTMX: the video summary panel. `?force=1` ignores the cached one."""
+    return _generate("video_summary", user_paper_id)
 
 
 @scrape_bp.route("/<int:user_paper_id>/translate", methods=["POST"])
 @login_required
 def generate_translation_route(user_paper_id: int):
-    """HTMX: trigger Claude translation. Swaps the TR mode panel with the
-    rendered title+abstract translation."""
-    from app.modules.scrape.ai_service import (
-        get_or_generate_translation,
-        is_ai_enabled,
-    )
-
-    link = get_user_paper(current_user, user_paper_id)
-    if link is None:
-        abort(404)
-    if not is_ai_enabled(current_user):
-        return render_template("scrape/_ai_disabled.html", kind="translation")
-    force = request.args.get("force") == "1"
-    translation = get_or_generate_translation(link.paper, force=force, user=current_user)
-    log_action(
-        "paper.translation_generated",
-        entity_type="paper",
-        entity_id=str(link.paper.id),
-        changes={"force": force, "ok": translation is not None},
-    )
-    return render_template("scrape/_ai_translation.html", r=link, translation=translation)
+    """HTMX: the Turkish title and abstract. `?force=1` ignores the cached one."""
+    return _generate("translation", user_paper_id)

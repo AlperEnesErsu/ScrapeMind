@@ -155,3 +155,44 @@ def test_search_route_combined_filters(client, library):
 def test_search_requires_login(client):
     r = client.get("/library/search", follow_redirects=False)
     assert r.status_code in (302, 401)
+
+
+# ---------------------------------------------------------------------------
+# Ordering: a paper with no date is not the newest one
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def with_undated(db, library):
+    """Postgres sorts NULL first under DESC, so undated Crossref records sat
+    above every dated paper on the dashboard, the feed and the digest."""
+    paper = Paper(source="crossref", external_id="undated", title="Undated deep networks")
+    db.session.add(paper)
+    db.session.commit()
+    db.session.add(UserPaper(user_id=library["searcher"].id, paper_id=paper.id))
+    db.session.commit()
+    return library["searcher"]
+
+
+def test_feed_lists_undated_papers_last(with_undated):
+    from app.modules.scrape.service import list_user_papers
+
+    titles = [up.paper.title for up in list_user_papers(with_undated)]
+    assert titles == ["CRISPR gene editing", "Deep transformer networks", "Undated deep networks"]
+
+
+def test_library_search_lists_undated_papers_last(with_undated):
+    titles = [up.paper.title for up in search_user_papers_query(with_undated, q="deep").all()]
+    assert titles == ["Deep transformer networks", "Undated deep networks"]
+
+
+def test_digest_window_spends_its_limit_on_dated_papers(with_undated):
+    from datetime import timedelta
+
+    from app.modules.scrape.service import list_user_papers_in_window
+
+    now = datetime.now(UTC)
+    rows = list_user_papers_in_window(
+        with_undated, now - timedelta(days=1), now + timedelta(days=1), limit=2
+    )
+    assert "Undated deep networks" not in [up.paper.title for up in rows]

@@ -618,16 +618,19 @@ table code {
   }
 }
 
-/* The discover filter used a fixed 260px, which is wider than a 280px screen
-   once its siblings and the page padding are counted. Fluid up to that width
-   instead -- the only element still failing reflow after #page-content. */
-.discover-filter {
-  width: 100%;
-  max-width: 260px;
-  min-width: 0;
+/* Discover's filter form. The search field takes the free width, down to what
+   a 280px screen has; the selects share equal columns that wrap by themselves. */
+.feed-search { flex: 1 1 220px; min-width: 0; }
+.feed-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 8px 12px;
+  align-items: end;
 }
+.feed-filter-grid > * { min-width: 0; }
+.feed-filter-check { align-self: end; margin-bottom: 6px !important; }
 
-/* Same reason as .discover-filter: `w-auto` sizes a date input to its own
+/* `w-auto` sizes a date input to its own
    intrinsic width, which is 4px more than a 280px screen has room for once
    its label sits beside it. */
 .heatmap-date-jump {

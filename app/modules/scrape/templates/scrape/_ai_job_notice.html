@@ -1,0 +1,16 @@
+{# Why the last AI request produced nothing. `job_error` is a code from
+   `ai_jobs`; anything unknown reads as a plain failure. #}
+{% if job_error %}
+<div class="alert alert-warning py-2 small text-start" role="alert" data-testid="ai-job-error">
+  <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+  {% if job_error == 'rate_limited' %}
+    {{ _('You have reached the hourly limit for AI requests. Try again later.') }}
+  {% elif job_error == 'timeout' %}
+    {{ _('This took too long and was stopped. Try again in a moment.') }}
+  {% elif job_error == 'queue_unavailable' %}
+    {{ _('Background jobs are unavailable right now, so nothing was started. Try again later.') }}
+  {% else %}
+    {{ _('The AI provider did not return a usable answer. Try again in a moment.') }}
+  {% endif %}
+</div>
+{% endif %}

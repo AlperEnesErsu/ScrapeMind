@@ -149,6 +149,11 @@ BEAT_SCHEDULE = {
         "task": "scrape.purge_scan_runs",
         "schedule": crontab(hour=4, minute=30),
     },
+    # Finished AI requests: bookkeeping, dropped after a day.
+    "ai-jobs-purge-nightly": {
+        "task": "ai.purge_jobs",
+        "schedule": crontab(hour=4, minute=45),
+    },
     # LLM daily/weekly briefing — after the nightly scrape + purge sweeps so
     # the digest summarises a settled feed. 07:00 local: "ready before the
     # morning coffee", which is what the old (mistakenly UTC-labelled) 04:00

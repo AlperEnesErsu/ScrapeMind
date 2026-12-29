@@ -355,6 +355,35 @@ def _lexicon_topics(keyword: str) -> set[str]:
 
 
 def classify_user_topics(user) -> list[str]:
+    """`resolve_user_topics`, without ever making a page wait for the model.
+
+    Pages call this while rendering. Outside a request (the nightly scan) the
+    model is asked directly; inside one, keywords the lexicon cannot place are
+    queued, and the page gets what the lexicon found until that is done.
+    """
+    from flask import has_request_context
+
+    if user is None or not has_request_context() or not ai_service.is_ai_enabled(user):
+        return ai_service.resolve_user_topics(user)
+
+    from app.modules.academic.service import list_user_keywords
+    from app.modules.scrape import ai_jobs
+
+    keywords = [kw.value for kw in list_user_keywords(user)]
+    if not keywords:
+        return ["general"]
+    kw_hash = ai_service._topics_hash(keywords)
+    cached_keys, cached_hash = ai_service._cached_user_topics(user)
+    if cached_keys is not None and cached_hash == kw_hash:
+        return cached_keys
+    matches = [ai_service._lexicon_topics(kw) for kw in keywords]
+    if all(matches):
+        return ai_service.resolve_user_topics(user)
+    ai_jobs.start_topics(user, kw_hash)
+    return sorted(set().union(*matches)) or ["general"]
+
+
+def resolve_user_topics(user) -> list[str]:
     """Map this user's research-interest keywords to `sources.TOPICS` keys —
     drives the interest-aware source picker (suggested sources + topic-gated
     feed defaults, see service.user_enabled_sources).

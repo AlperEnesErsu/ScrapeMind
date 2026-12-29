@@ -966,3 +966,33 @@ class KnownCitation(BaseModel):
     __table_args__ = (
         db.UniqueConstraint("user_id", "cited_work_id", "citing_work_id", name="uq_known_citation"),
     )
+
+
+class AiJob(BaseModel):
+    """One AI request a page is waiting for. See `ai_jobs.py`.
+
+    `target_id` is what the work is about -- a paper, a chat message, a patent
+    claim, or a hash when there is no row -- so it carries no foreign key.
+    `error` is a code, never the provider's text, which can echo the request.
+    """
+
+    __tablename__ = "ai_jobs"
+
+    user_id = db.Column(
+        db.BigInteger, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind = db.Column(db.String(24), nullable=False)
+    target_id = db.Column(db.BigInteger, nullable=False)
+    # "pending" | "running" | "ok" | "error"
+    status = db.Column(db.String(16), nullable=False, default="pending")
+    params = db.Column(db.JSON(none_as_null=True), nullable=True)
+    result = db.Column(db.JSON(none_as_null=True), nullable=True)
+    error = db.Column(db.String(32), nullable=True)
+    started_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    finished_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (db.Index("ix_ai_jobs_user_created", "user_id", "created_at"),)
+
+    @property
+    def is_active(self) -> bool:
+        return self.status in ("pending", "running")

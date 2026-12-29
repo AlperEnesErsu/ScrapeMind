@@ -60,6 +60,17 @@ def _register_orcid_hook(state):
 # patching a name on this module still works. Keep these imports at the bottom
 # (circular import).
 # ----------------------------------------------------------------------------
+from app.modules.scrape.views.ai_jobs import (  # noqa: E402, F401
+    ai_job_status,
+    open_chat_jobs,
+    open_paper_panels,
+    pending_ctx,
+    register_renderer,
+    render_chat_job,
+    render_novelty_job,
+    render_pending,
+    request_paper_panel,
+)
 from app.modules.scrape.views.authors import (  # noqa: E402, F401
     _owned_group_or_none,
     _render_authors_tab,

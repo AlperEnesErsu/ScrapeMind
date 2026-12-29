@@ -702,6 +702,7 @@ from app.modules.scrape.ai.topics import (  # noqa: E402, F401
     _store_user_topics,
     _topics_hash,
     classify_user_topics,
+    resolve_user_topics,
     score_feed_relevance,
     translate_keywords,
 )

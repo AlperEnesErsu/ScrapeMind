@@ -12,6 +12,9 @@
       {% endif %}
     </p>
 
+    {# `hx-vals` is plain JSON naming the state the click asks for: the page
+       turns htmx's eval off, so a `js:` value is never sent. Each switch
+       re-renders the card, so the next value is always the opposite one. #}
     {% macro source_toggle(opt) %}
       <div class="form-check form-switch d-flex align-items-start gap-2 mb-3">
         <input class="form-check-input mt-1" type="checkbox" role="switch"
@@ -20,7 +23,7 @@
                hx-target="#sources-card" hx-swap="outerHTML"
                hx-trigger="change"
                hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'
-               hx-vals='js:{source_name: "{{ opt.name }}", enabled: event.target.checked}'>
+               hx-vals='{"source_name": "{{ opt.name }}", "enabled": "{{ "false" if opt.is_on else "true" }}"}'>
         <label class="form-check-label flex-grow-1" for="src-{{ opt.name }}">
           <span class="fw-medium">
             {% if opt.url %}<a href="{{ opt.url }}" target="_blank" rel="noopener" class="text-decoration-none text-body">

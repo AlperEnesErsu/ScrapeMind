@@ -155,7 +155,7 @@ MAIL_USE_SSL=false
 docker compose -f docker/docker-compose.yml --profile tasks up -d worker worker-io beat
 ```
 
-- `worker` — prefork, `-Q celery,scrape,llm`. DB/LLM ağırlıklı işler.
+- `worker` — prefork, `-Q celery,scrape,llm,ai`. DB/LLM ağırlıklı işler.
 - `worker-io` — threaded, `-Q io`. Besleme çekme saf ağ beklemesi olduğu için 16 thread.
 - `beat` — **tek replika olmalı**; zamanlama yerel dosyada, ikinci beat her şeyi çift tetikler.
 

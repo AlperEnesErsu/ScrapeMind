@@ -229,15 +229,8 @@
       fetch(t.addUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({
-          id: selectedNodeData.id,
-          title: selectedNodeData.title,
-          authors: selectedNodeData.authors,
-          year: selectedNodeData.year,
-          venue: selectedNodeData.venue,
-          doi: selectedNodeData.doi,
-          url: selectedNodeData.url,
-        }),
+        // Only the id: the server reads the record from its own copy of the graph.
+        body: JSON.stringify({ id: selectedNodeData.id }),
       })
         .then((r) => r.json())
         .then((data) => {

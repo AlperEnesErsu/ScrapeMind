@@ -12,7 +12,9 @@ APIs are unavailable.
 from __future__ import annotations
 
 import copy
+import hashlib
 import os
+from datetime import UTC, datetime
 from typing import Any
 
 import requests
@@ -24,6 +26,7 @@ from app.modules.scrape.doi import normalize_doi
 from app.modules.scrape.models import Paper, UserPaper
 from app.modules.scrape.ratelimit import openalex_slot
 from app.modules.scrape.sources import openalex_source
+from app.modules.scrape.sources.payload import PaperPayload
 
 logger = structlog.get_logger()
 
@@ -44,14 +47,18 @@ def _to_node(
     *,
     is_center: bool = False,
 ) -> dict[str, Any]:
-    """Convert an OpenAlex or normalized work dictionary to a graph node."""
-    raw_id = item.get("id") or ""
+    """Convert an OpenAlex or Semantic Scholar work to a graph node.
+
+    S2 spells three of the fields differently: `paperId`, `year`, and a DOI
+    nested under `externalIds`.
+    """
+    raw_id = item.get("id") or item.get("paperId") or ""
     short_id = raw_id.rsplit("/", 1)[-1] if "/" in str(raw_id) else str(raw_id)
     title = (item.get("title") or item.get("display_name") or "").strip()
     if not title:
         title = "Untitled"
 
-    year = item.get("publication_year")
+    year = item.get("publication_year") or item.get("year")
     if not year and item.get("publication_date"):
         try:
             year = int(str(item["publication_date"])[:4])
@@ -79,7 +86,7 @@ def _to_node(
     elif item.get("venue"):
         venue = str(item["venue"])
 
-    raw_doi = item.get("doi")
+    raw_doi = item.get("doi") or (item.get("externalIds") or {}).get("DOI")
     norm_doi = normalize_doi(raw_doi)
 
     url = item.get("doi") or loc.get("landing_page_url") or item.get("url") or raw_id
@@ -90,7 +97,9 @@ def _to_node(
         else item.get("citationCount") or 0
     )
 
-    node_id = short_id or f"work_{abs(hash(title + str(year))) % 10000000}"
+    # Not `hash()`: it is salted per process, so each web worker would give the
+    # same work a different id -- and the id is what "add to library" sends back.
+    node_id = short_id or "work_" + hashlib.sha256(f"{title}|{year}".encode()).hexdigest()[:16]
 
     return {
         "id": node_id,
@@ -305,7 +314,7 @@ def build_local_center_node(paper: Paper) -> dict[str, Any]:
         "title": paper.title,
         "authors": authors[:4],
         "year": year,
-        "venue": paper.journal or paper.source,
+        "venue": paper.journal.title if paper.journal else paper.source,
         "citation_count": paper.cited_by_count or 0,
         "doi": norm_doi,
         "url": paper.url or (f"https://doi.org/{norm_doi}" if norm_doi else None),
@@ -323,7 +332,8 @@ def get_raw_citation_graph(
 
     Cached in Redis without user-specific decorations for 24h.
     """
-    cache_key = f"citation_graph:v1:paper:{paper.id}"
+    # v2: Semantic Scholar nodes carry their real id and DOI.
+    cache_key = f"citation_graph:v2:paper:{paper.id}"
     cached = get_json(cache_key)
     if cached and isinstance(cached, dict) and cached.get("nodes"):
         return cached
@@ -392,6 +402,37 @@ def get_raw_citation_graph(
     }
     set_json(cache_key, graph, ttl=600)
     return graph
+
+
+def graph_node_payload(paper: Paper, node_id: Any) -> PaperPayload | None:
+    """The record for one node of `paper`'s graph, ready for `upsert_paper`.
+
+    None when the id is not a node of that graph, or names the paper itself.
+    Reads the same cached graph the page drew, so it normally costs no request.
+    """
+    if not node_id or not isinstance(node_id, str):
+        return None
+    graph = get_raw_citation_graph(paper)
+    node = next(
+        (n for n in graph["nodes"] if n["id"] == node_id and not n.get("is_center")),
+        None,
+    )
+    if node is None:
+        return None
+
+    doi, year, venue = node.get("doi"), node.get("year"), node.get("venue")
+    return PaperPayload(
+        source=graph["source"],
+        external_id=node_id,
+        title=node["title"],
+        abstract=None,
+        authors=node.get("authors") or [],
+        url=node.get("url") or (f"https://doi.org/{doi}" if doi else None),
+        pdf_url=None,
+        published_at=datetime(int(year), 1, 1, tzinfo=UTC) if year else None,
+        categories=[venue] if venue else [],
+        doi=doi,
+    )
 
 
 def decorate_with_user_library(

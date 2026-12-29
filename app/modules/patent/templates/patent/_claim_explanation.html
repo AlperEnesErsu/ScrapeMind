@@ -1,6 +1,13 @@
 {# One claim's plain-language reading. Rendered inline on the patent page and
    returned alone by the HTMX route, so the id must stay stable for the swap. #}
 <div id="claim-explain-{{ claim.id }}" class="mt-1">
+  {% if job_error == 'failed' %}
+    <div class="small text-warning-emphasis mb-1" role="alert">
+      <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ _('The reading could not be generated. Try again in a moment.') }}
+    </div>
+  {% else %}
+    {% include 'scrape/_ai_job_notice.html' %}
+  {% endif %}
   {% if reading %}
     <div class="border-start border-info-subtle ps-2 small">
       <div class="text-body-secondary">
@@ -40,11 +47,6 @@
       <i class="bi bi-key me-1"></i>{{ _('Plain-language readings need an AI provider to be configured.') }}
     </div>
   {% else %}
-    {% if failed %}
-      <div class="small text-warning-emphasis mb-1">
-        <i class="bi bi-exclamation-triangle me-1"></i>{{ _('The reading could not be generated. Try again in a moment.') }}
-      </div>
-    {% endif %}
     <button type="button" class="btn btn-sm btn-outline-secondary py-0"
             hx-post="{{ url_for('patent.explain_claim', doc_number=document.doc_number, number=claim.number) }}"
             hx-target="#claim-explain-{{ claim.id }}" hx-swap="outerHTML"

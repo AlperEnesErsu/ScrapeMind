@@ -139,39 +139,49 @@
               aria-label="{{ _('Toggle favorite') }}" title="{{ _('Toggle favorite') }}">
         <i class="bi {% if r.is_favorite %}bi-heart-fill{% else %}bi-heart{% endif %}"></i>
       </button>
-      <a href="{{ url_for('scrape.detail', user_paper_id=r.id) }}"
-         class="btn btn-sm action-btn{% if r.notes %} action-btn--on-note{% endif %}"
-         aria-label="{{ _('Open notes') }}" title="{{ _('Open notes') }}">
-        <i class="bi bi-journal-text"></i>
-      </a>
-      <div class="dropdown d-inline-block">
-        <button type="button" class="btn btn-sm action-btn" data-bs-toggle="dropdown"
-                data-bs-auto-close="outside" aria-expanded="false"
-                hx-get="{{ url_for('library.collections_menu', user_paper_id=r.id) }}"
-                hx-target="#colmenu-{{ r.id }}" hx-swap="outerHTML" hx-trigger="click once"
-                aria-label="{{ _('Add to collection') }}" title="{{ _('Add to collection') }}">
-          <i class="bi bi-folder-plus"></i>
-        </button>
-        <div class="dropdown-menu dropdown-menu-end p-1 collection-menu">
-          <div class="collection-menu-body" id="colmenu-{{ r.id }}">
-            <span class="dropdown-item-text small text-muted">{{ _('Loading…') }}</span>
-          </div>
-        </div>
-      </div>
-      {% if r.paper.pdf_url %}
-      <a href="{{ r.paper.pdf_url }}" target="_blank" rel="noopener"
-         class="btn btn-sm action-btn"
-         aria-label="{{ _('Open PDF') }}" title="{{ _('Open PDF') }}">
-        <i class="bi bi-file-earmark-pdf"></i>
-      </a>
-      {% endif %}
+      {% if r.dismissed_at %}
+      <button type="button" class="btn btn-sm action-btn action-btn--mute"
+              hx-post="{{ url_for('scrape.undismiss', user_paper_id=r.id) }}"
+              hx-target="#card-{{ r.id }}" hx-swap="outerHTML"
+              hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'
+              aria-label="{{ _('Undo') }}" title="{{ _('Undo') }}">
+        <i class="bi bi-arrow-counterclockwise"></i>
+      </button>
+      {% else %}
       <button type="button" class="btn btn-sm action-btn action-btn--mute"
               hx-post="{{ url_for('scrape.dismiss', user_paper_id=r.id) }}"
               hx-target="#card-{{ r.id }}" hx-swap="outerHTML"
               hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'
               aria-label="{{ _('Hide') }}" title="{{ _('Hide — undo available') }}">
-        <i class="bi bi-x"></i>
+        <i class="bi bi-eye-slash"></i>
       </button>
+      {% endif %}
+      {# Notes, PDF and collections, with their names. The collection list
+         loads the first time the menu opens. #}
+      <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-sm action-btn" data-bs-toggle="dropdown"
+                data-bs-auto-close="outside" aria-expanded="false"
+                hx-get="{{ url_for('library.collections_menu', user_paper_id=r.id) }}"
+                hx-target="#colmenu-{{ r.id }}" hx-swap="outerHTML" hx-trigger="click once"
+                aria-label="{{ _('More actions') }}" title="{{ _('More actions') }}">
+          <i class="bi bi-three-dots"></i>
+        </button>
+        <div class="dropdown-menu dropdown-menu-end p-1 collection-menu">
+          <a class="dropdown-item small px-2 py-1" href="{{ url_for('scrape.detail', user_paper_id=r.id) }}">
+            <i class="bi bi-journal-text me-2" aria-hidden="true"></i>{{ _('Open notes') }}
+          </a>
+          {% if r.paper.pdf_url %}
+          <a class="dropdown-item small px-2 py-1" href="{{ r.paper.pdf_url }}" target="_blank" rel="noopener">
+            <i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>{{ _('Open PDF') }}
+          </a>
+          {% endif %}
+          <hr class="dropdown-divider my-1">
+          <span class="dropdown-item-text small text-muted px-2 py-1">{{ _('Add to collection') }}</span>
+          <div class="collection-menu-body" id="colmenu-{{ r.id }}">
+            <span class="dropdown-item-text small text-muted">{{ _('Loading…') }}</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   </div>

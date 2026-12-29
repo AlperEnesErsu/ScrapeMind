@@ -130,9 +130,11 @@ document.getElementById('cite-btn')?.addEventListener('click', async (e) => {
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) {
       return;
     }
+    // Ctrl+F is the browser's find, not our `f`.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const cards = getPaperCards();
     if (cards.length === 0) return;
@@ -230,6 +232,8 @@ document.body.addEventListener('htmx:responseError', function(evt) {
     showToast(msg('forbidden', 'Buna izniniz yok.'), 'error');
   } else if (status === 413) {
     showToast(msg('too-large', 'Yüklenen dosya çok büyük.'), 'warning');
+  } else if (status === 429) {
+    showToast(msg('too-many', 'Çok fazla istek gönderildi. Biraz sonra tekrar deneyin.'), 'warning');
   } else {
     showToast(msg('error', 'Bir şeyler ters gitti. Tekrar deneyin.'), 'error');
   }

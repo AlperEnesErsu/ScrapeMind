@@ -6,6 +6,7 @@ EXPECTED = [
     ("scrape.add_citation_paper", "/papers/<int:user_paper_id>/citation-graph/add", ("POST",)),
     ("scrape.add_link_route", "/papers/add-link", ("POST",)),
     ("scrape.add_note_route", "/papers/<int:user_paper_id>/notes", ("POST",)),
+    ("scrape.ai_job_status", "/papers/ai-jobs/<int:job_id>", ("GET",)),
     ("scrape.bluesky_list", "/papers/profile/bluesky", ("GET",)),
     ("scrape.bulk_action", "/papers/bulk-action", ("POST",)),
     ("scrape.channel_list", "/papers/profile/channels", ("GET",)),

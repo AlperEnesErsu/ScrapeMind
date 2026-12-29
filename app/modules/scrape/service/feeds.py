@@ -93,7 +93,7 @@ def link_relevant_feed_items(
             ~exists().where(UserPaper.user_id == user.id, UserPaper.paper_id == Paper.id),
         )
         for paper in (
-            query.order_by(desc(Paper.published_at), desc(Paper.created_at))
+            query.order_by(desc(Paper.published_at).nulls_last(), desc(Paper.created_at))
             .limit(FEED_LINK_CANDIDATE_LIMIT)
             .all()
         ):

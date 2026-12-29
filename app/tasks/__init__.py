@@ -100,6 +100,10 @@ TASK_ROUTES = {
     # Claim-1 embeddings are a paid provider call per batch -- same reasoning
     # as `embeddings.embed_paper`: billable work shares the `llm` pool.
     "patents_bulk.embed_pending": {"queue": "llm"},
+    # Someone is looking at a spinner. Apart from `llm`, so a night's worth of
+    # queued digests is not in front of them.
+    "ai.run_job": {"queue": "ai"},
+    "ai.purge_jobs": {"queue": "io"},
 }
 
 # Tasks deliberately left off TASK_ROUTES, so they land on the default
@@ -235,6 +239,7 @@ def init_celery(flask_app) -> Celery:
 # Side-effect: importing this module registers tasks via decorators.
 # Keep at the bottom to avoid circular imports.
 from app.tasks import (  # noqa: E402, F401
+    ai_tasks,
     alert_tasks,
     author_tasks,
     channel_tasks,

@@ -82,46 +82,7 @@
   {% endif %}
 {% endfor %}
 
-{% if assessment %}
-  <div class="card mb-3 border-primary-subtle">
-    <div class="card-header py-2 bg-transparent">
-      <strong><i class="bi bi-stars me-2"></i>{{ _('Novelty assessment') }}</strong>
-      {% if assessment.confidence %}
-        <span class="badge ms-2
-          {{ 'bg-success-subtle text-success-emphasis' if assessment.confidence == 'high'
-             else ('bg-warning-subtle text-warning-emphasis' if assessment.confidence == 'medium'
-             else 'bg-secondary-subtle text-secondary-emphasis') }}">
-          {{ _('Confidence: %(level)s', level=assessment.confidence) }}
-        </span>
-      {% endif %}
-    </div>
-    <div class="card-body">
-      {% if assessment.verdict %}<p class="mb-2">{{ assessment.verdict }}</p>{% endif %}
-
-      {% if assessment.closest %}
-        <div class="small fw-semibold mt-3">{{ _('Closest matches') }}</div>
-        <ul class="small mb-2">
-          {% for c in assessment.closest %}
-            <li><code>{{ c.id }}</code> — {{ c.why }}</li>
-          {% endfor %}
-        </ul>
-      {% endif %}
-
-      {% if assessment.differentiators %}
-        <div class="small fw-semibold mt-3">{{ _('What sets your idea apart') }}</div>
-        <ul class="small mb-2">
-          {% for d in assessment.differentiators %}<li>{{ d }}</li>{% endfor %}
-        </ul>
-      {% endif %}
-
-      <div class="alert alert-secondary py-2 small mb-0 mt-3">
-        <i class="bi bi-info-circle me-1"></i>
-        {{ _('This is a reading aid, not a patentability opinion. Confirm anything that matters with a patent attorney.') }}
-        {% if assessment.caveats %}<div class="mt-1">{{ assessment.caveats }}</div>{% endif %}
-      </div>
-    </div>
-  </div>
-{% endif %}
+{{ novelty_panel | safe }}
 
 {% if results is not none %}
   {% if results %}

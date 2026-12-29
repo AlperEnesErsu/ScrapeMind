@@ -27,6 +27,7 @@
             <span class="small">{{ _('No questions asked yet. Start the conversation below!') }}</span>
           </div>
         {% endfor %}
+        {% for bubble in chat_pending %}{{ bubble | safe }}{% endfor %}
         <div id="chat-loading" class="chat-message chat-message--assistant htmx-indicator">
           <div class="spinner-border spinner-border-sm text-secondary" role="status">
             <span class="visually-hidden">{{ _('Loading…') }}</span>

@@ -92,7 +92,7 @@ services:
     # digest.run_for_user -> llm) pile up unconsumed and the nightly scan,
     # feed ingestion and digest silently never run. Dev splits the same queues
     # across worker/worker-io; a single-VM prod box runs one worker for all.
-    command: celery -A app.tasks worker -Q celery,io,scrape,llm --loglevel=info --concurrency=2
+    command: celery -A app.tasks worker -Q celery,io,scrape,llm,ai --loglevel=info --concurrency=2
     restart: unless-stopped
     depends_on:
       db:

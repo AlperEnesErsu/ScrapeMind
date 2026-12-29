@@ -508,23 +508,16 @@ def test_sources_card_suggests_feed_for_matching_interest(auth_client, clean_pap
 
 
 # --------------------------------------------------------------------------
-# Papers feed (/papers) — sources panel + read-only interests strip
+# Papers feed (/papers) — sources panel
 # --------------------------------------------------------------------------
 
 
-def test_papers_feed_renders_sources_panel_and_interests_strip(auth_client, clean_papers):
-    """scrape.feed (`sources_card_context` extracted from dashboard's
-    `_sources_context`) shows the same sources card as the dashboard, plus a
-    read-only strip of the user's interest keywords."""
+def test_papers_feed_renders_sources_panel(auth_client, clean_papers):
+    """scrape.feed shows the same sources card as the dashboard. An admin has no
+    personal dashboard, so for them this is the card's only home."""
     client, _uid = auth_client
-    client.post("/interests/add", data={"value": "transformer"}, follow_redirects=False)
-
-    r = client.get("/papers/")
-    body = r.get_data(as_text=True)
-
-    # Interest keyword shows up as an info pill.
-    assert "transformer" in body
-    # Sources card rendered (an always-on academic source shows its label).
+    body = client.get("/papers/").get_data(as_text=True)
+    # An always-on academic source shows its label.
     assert "arXiv" in body
     assert 'id="sources-card"' in body
 

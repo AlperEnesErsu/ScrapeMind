@@ -258,7 +258,7 @@ def main(argv: list[str]) -> int:
                         "-P",
                         "solo",
                         "-Q",
-                        "celery,io,scrape,llm",
+                        "celery,io,scrape,llm,ai",
                         "--loglevel=info",
                     ],
                     env,
