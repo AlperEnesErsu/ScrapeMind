@@ -24,6 +24,12 @@
        class="btn btn-sm btn-outline-primary mt-2" data-testid="researcher-papers">
       {{ _('My papers') }}
     </a>
+    {% if compare_link %}
+    <a href="{{ url_for('scrape.researcher_compare') }}"
+       class="btn btn-sm btn-outline-primary mt-2" data-testid="compare-link">
+      {{ _('Compare with authors I follow') }}
+    </a>
+    {% endif %}
   </div>
 </div>
 {% endif %}

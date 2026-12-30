@@ -1,5 +1,13 @@
 {% include 'settings/_flash_partial.html' %}
-<h6 class="text-muted mb-3">{{ _('Followed Authors') }}</h6>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h6 class="text-muted mb-0">{{ _('Followed Authors') }}</h6>
+  {% if compare_link %}
+  <a href="{{ url_for('scrape.researcher_compare') }}" class="btn btn-sm btn-outline-primary"
+     data-testid="compare-link">
+    <i class="bi bi-bar-chart me-1" aria-hidden="true"></i>{{ _('Compare with authors I follow') }}
+  </a>
+  {% endif %}
+</div>
 
 <p class="small text-muted">
   {{ _('Get their new publications in your feed automatically. Checked nightly through OpenAlex.') }}

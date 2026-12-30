@@ -554,10 +554,10 @@ def system():
             "max_user_channels", current_app.config.get("MAX_USER_CHANNELS", 10)
         )
         for toggle in toggles:
-            # Default False, not True: a module-registered toggle gates
-            # something metered or licensed, so "never configured" has to mean
-            # off (see toggle_registry's docstring).
-            form[toggle.key].data = bool(get_system_setting(toggle.key, False))
+            # A module-registered toggle usually gates something metered or
+            # licensed, so "never configured" means off unless the toggle
+            # declares otherwise (see toggle_registry's docstring).
+            form[toggle.key].data = bool(get_system_setting(toggle.key, toggle.default))
 
     if form.validate_on_submit():
         set_system_setting("app_name", form.app_name.data.strip(), updated_by_id=current_user.id)

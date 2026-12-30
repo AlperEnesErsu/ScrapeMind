@@ -771,3 +771,31 @@ Tasarım: `docs/superpowers/specs/2026-12-19-citation-alerts-design.md`.
 - **Tavanlar:** koşu başına 30 makale (önce haber; bekleyen varsa 5 yer sessiz tohumlamaya ayrılır), liste
   başına 10 sayfa × 200. 2.000'den fazla atıfı olan bir makalede en yeni
   2.000'in ötesi görülmez — bilinen kısıt.
+
+### Araştırmacı kıyası
+
+Tasarım: `docs/superpowers/specs/2026-12-20-researcher-compare-design.md`.
+
+- **Ne:** doğrulanmış ORCID'i olan araştırmacı, kendi OpenAlex ölçülerini
+  (yayın, toplam atıf, h-index, i10-index, bu yılın ve geçen yılın atıfı)
+  takip ettiği yazarlarla tek tabloda görür: `/papers/profile/compare`. Kıyas
+  kümesi bir yazar grubuyla daraltılabilir; gruba alınıp duraklatılan yazarlar
+  da kümede. Servis `scrape.service.compare.build_comparison`.
+- **"Sen" yalnızca `verified_orcid(user)`'dan gelir.** Doğrulanmamış ORCID'li
+  kullanıcı tablo yerine doğrulama bağlantısı görür.
+- **Herkes aynı anda ölçülür.** `user_authors`'taki `works_count` /
+  `cited_by_count` anlık görüntüleri burada okunmaz (yalnızca takip anında
+  yazılıyorlar). Sayılar `openalex_source.author_metrics` ile toplu çekilir
+  (`filter=openalex:A1|A2…`, istek başına ≤100 kimlik) ve yazar başına Redis'te
+  24 saat tutulur (`scrape.service.author_metrics`, anahtar
+  `author_metrics:{id}`). Panodaki "Yayınlarım" kartı da aynı önbelleği okur,
+  yani iki sayfa aynı toplam atıfı gösterir.
+- **Bulunamayan kimlik** (OpenAlex yazar kayıtlarını birleştirince eski kimlik
+  dönmeyebilir) bir saat "bulunamadı" olarak hatırlanır; satır durur, sayılar
+  "—". Birleşen kimliği bulup düzeltmek kapsam dışı; bu sayfa veritabanına
+  yazmaz. Başarısız çağrı hiçbir şey hatırlamaz, sayfa "şu an alınamadı" der.
+- **"Bu yıl" takvim yılıdır** (OpenAlex atıfı yıla göre veriyor), kayan 12 ay
+  değil; yıl `BABEL_DEFAULT_TIMEZONE`'a göre.
+- **Admin anahtarı** `researcher_compare_enabled`, `/settings/system`'de,
+  **varsayılan açık** (`register_system_toggle(..., default=True)`). Kapalıyken
+  iki rota 404, bağlantılar gizli.

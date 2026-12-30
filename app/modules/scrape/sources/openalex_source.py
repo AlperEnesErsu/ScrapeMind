@@ -403,6 +403,65 @@ def fetch_author(orcid_or_id: str) -> dict | None:
     }
 
 
+#: OpenAlex caps `per_page` at 200, but an OR filter takes at most 100 values.
+_METRICS_BATCH = 100
+_METRICS_SELECT = "id,display_name,works_count,cited_by_count,summary_stats,counts_by_year"
+
+
+def author_metrics(ids: list[str]) -> dict[str, dict]:
+    """Metrics for many OpenAlex authors, one request per 100 ids.
+
+    Returns `{id: {"name", "works_count", "cited_by_count", "h_index",
+    "i10_index", "by_year"}}` keyed by the bare id. `by_year` maps the year,
+    as a string so the dict survives a JSON round trip, to that year's
+    citations; OpenAlex does not promise an order for `counts_by_year`, so it
+    is looked up by year, never by position.
+
+    The researcher comparison page needs every row measured at the same
+    moment, which is why this is one batched filter rather than a
+    `fetch_author` per id. An id OpenAlex does not return (unknown, or merged
+    into another author record) is simply absent from the result. Raises
+    `SourceThrottledError` when the shared budget says no, and lets HTTP
+    errors raise: the caller decides what a failed batch means.
+    """
+    wanted = [i for i in dict.fromkeys(ids) if i]
+    out: dict[str, dict] = {}
+    for start in range(0, len(wanted), _METRICS_BATCH):
+        chunk = wanted[start : start + _METRICS_BATCH]
+        if not openalex_slot():
+            raise SourceThrottledError("openalex rate limit")
+        resp = _session.get(
+            _AUTHORS_URL,
+            params={
+                "filter": "openalex:" + "|".join(chunk),
+                "select": _METRICS_SELECT,
+                "per_page": _METRICS_BATCH,
+            },
+            headers=_headers(),
+            timeout=_TIMEOUT,
+        )
+        resp.raise_for_status()
+        for item in (resp.json() or {}).get("results") or []:
+            author_id = _author_id(item.get("id"))
+            if not author_id:
+                continue
+            stats = item.get("summary_stats") or {}
+            by_year = {
+                str(row["year"]): row.get("cited_by_count") or 0
+                for row in item.get("counts_by_year") or []
+                if isinstance(row, dict) and row.get("year")
+            }
+            out[author_id] = {
+                "name": (item.get("display_name") or "").strip() or None,
+                "works_count": item.get("works_count"),
+                "cited_by_count": item.get("cited_by_count"),
+                "h_index": stats.get("h_index"),
+                "i10_index": stats.get("i10_index"),
+                "by_year": by_year,
+            }
+    return out
+
+
 #: The orders `works_by_author` accepts, by the name callers use. A whitelist
 #: because the value reaches OpenAlex's `sort` parameter verbatim.
 AUTHOR_WORK_SORTS = {

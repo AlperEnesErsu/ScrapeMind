@@ -9,29 +9,27 @@ import `scrape`. The academic OAuth callback reaches it through the
 `orcid_verified_hooks` app extension that `scrape.routes` registers.
 
 Resolution (ORCID -> OpenAlex author id) is stored on the identifier row, so
-it costs one call per researcher, ever. The counts change, so they are cached
-in Redis for a day; with no Redis there is no cache, just a live call. The
+it costs one call per researcher, ever. The counts come from
+`author_metrics.metrics_for`, the per-author cache the comparison page shares
+(a day in Redis; with no Redis, a live call). The
 dashboard never makes that call itself: it loads the card as a separate
 HTMX fragment, so a slow OpenAlex delays the card, not the page.
 """
 
 from __future__ import annotations
 
-import json
-
 import structlog
 
 from app.extensions import db
 from app.modules.academic.models import UserIdentifier
+from app.modules.scrape.service.author_metrics import metrics_for
 
 logger = structlog.get_logger(__name__)
 
-PROFILE_CACHE_TTL = 24 * 3600
 MISS_TTL = 3600
-
-
-def _cache_key(openalex_id: str) -> str:
-    return f"researcher_profile:{openalex_id}"
+# A failed call says nothing about the author, so it is only a short back-off.
+FAILED_TTL = 300
+_FAILED = "failed"
 
 
 def _openalex_enabled() -> bool:
@@ -40,83 +38,65 @@ def _openalex_enabled() -> bool:
     return "openalex" in source_prefs.enabled_sources()
 
 
-def _fetch(value: str) -> dict | None:
-    """`fetch_author`, read off the module at call time so tests can patch it.
-    Any failure is None: the profile degrades, verification never fails."""
+def lookup_author(ident: UserIdentifier) -> tuple[str | None, bool]:
+    """(OpenAlex author id, failed) for a verified ORCID row, storing the id
+    once resolved. `failed` is True when OpenAlex did not answer, which says
+    nothing about whether the author exists."""
+    if ident.openalex_author_id:
+        return ident.openalex_author_id, False
+    if not _openalex_enabled():
+        return None, False
+    # A lookup that led nowhere is remembered, so no caller spends the shared
+    # budget on it every view.
+    miss = _miss(ident.value)
+    if miss:
+        return None, miss == _FAILED
+
     from app.modules.scrape.sources import openalex_source
 
     try:
-        return openalex_source.fetch_author(value)
+        # Read off the module at call time so tests can patch it.
+        data = openalex_source.fetch_author(ident.value)
     except Exception:  # noqa: BLE001 — OpenAlex down/throttled is not our error
-        logger.warning("researcher_profile_lookup_failed", value=value)
-        return None
+        logger.warning("researcher_profile_lookup_failed", value=ident.value)
+        _mark_miss(ident.value, failed=True)
+        return None, True
+    if not data or not data.get("id"):
+        _mark_miss(ident.value)
+        return None, False
+    ident.openalex_author_id = data["id"]
+    db.session.commit()
+    return ident.openalex_author_id, False
 
 
 def resolve_openalex_author(ident: UserIdentifier) -> str | None:
     """Resolve and store the OpenAlex author id of a verified ORCID row."""
-    if ident.openalex_author_id:
-        return ident.openalex_author_id
-    if not _openalex_enabled():
-        return None
-    data = _fetch(ident.value)
-    if not data or not data.get("id"):
-        return None
-    author_id = data["id"]
-    ident.openalex_author_id = author_id
-    db.session.commit()
-    _cache_put(author_id, data)
-    return author_id
+    return lookup_author(ident)[0]
 
 
-def _cache_get(openalex_id: str) -> dict | None:
+def _miss(value: str) -> str | None:
+    """Why the last lookup of `value` led nowhere, while that is remembered."""
     from app.modules.scrape.ratelimit import _client
 
     client = _client()
     if client is None:
         return None
     try:
-        raw = client.get(_cache_key(openalex_id))
-        return json.loads(raw) if raw else None
-    except Exception:  # noqa: BLE001 — a cache miss, never an error
+        raw = client.get(f"researcher_profile:miss:{value}")
+    except Exception:  # noqa: BLE001
         return None
+    return raw.decode("utf-8") if isinstance(raw, bytes) else raw
 
 
-def _cache_put(openalex_id: str, data: dict) -> None:
+def _mark_miss(value: str, *, failed: bool = False) -> None:
     from app.modules.scrape.ratelimit import _client
 
     client = _client()
     if client is None:
         return
-    counts = {
-        "works_count": data.get("works_count"),
-        "cited_by_count": data.get("cited_by_count"),
-    }
+    ttl, reason = (FAILED_TTL, _FAILED) if failed else (MISS_TTL, "1")
     try:
-        client.setex(_cache_key(openalex_id), PROFILE_CACHE_TTL, json.dumps(counts))
-    except Exception:  # noqa: BLE001
-        pass
-
-
-def _missed(value: str) -> bool:
-    from app.modules.scrape.ratelimit import _client
-
-    client = _client()
-    if client is None:
-        return False
-    try:
-        return bool(client.get(f"researcher_profile:miss:{value}"))
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def _mark_miss(value: str) -> None:
-    from app.modules.scrape.ratelimit import _client
-
-    client = _client()
-    if client is None:
-        return
-    try:
-        client.setex(f"researcher_profile:miss:{value}", MISS_TTL, "1")
+        client.setex(f"researcher_profile:miss:{value}", ttl, reason)
     except Exception:  # noqa: BLE001
         pass
 
@@ -131,29 +111,20 @@ def researcher_profile(user) -> dict | None:
     if ident is None or not _openalex_enabled():
         return None
 
-    fresh: dict | None = None
-    if not ident.openalex_author_id:
-        # An ORCID OpenAlex does not know (or a failed lookup) is remembered
-        # for an hour, so it does not spend the shared budget on every view.
-        if _missed(ident.value):
-            return None
-        fresh = _fetch(ident.value)
-        if not fresh or not fresh.get("id"):
-            _mark_miss(ident.value)
-            return None
-        ident.openalex_author_id = fresh["id"]
-        db.session.commit()
-        _cache_put(fresh["id"], fresh)
-
-    author_id = ident.openalex_author_id
-    counts = fresh or _cache_get(author_id)
-    if counts is None and not _missed(author_id):
-        counts = _fetch(author_id)
-        if counts:
-            _cache_put(author_id, counts)
-        else:
-            _mark_miss(author_id)
-    counts = counts or {}
+    author_id = resolve_openalex_author(ident)
+    if author_id is None:
+        return None
+    counts: dict = {}
+    if not _miss(author_id):
+        # The same per-author cache the comparison page reads, so "you" shows
+        # one citation total on both pages.
+        batch = metrics_for([author_id])
+        counts = batch.found.get(author_id) or {}
+        if batch.failed:
+            # Keep the card from retrying a down OpenAlex on every dashboard
+            # view; the comparison page has no such back-off (one request
+            # per explicit visit).
+            _mark_miss(author_id, failed=True)
     return {
         "orcid": ident.value,
         "openalex_id": author_id,

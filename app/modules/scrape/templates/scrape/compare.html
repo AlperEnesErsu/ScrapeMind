@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Comparison') }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">{{ _('Comparison') }}</h1>
+    {% if groups %}
+    <form id="compare-form" method="get" action="{{ url_for('scrape.researcher_compare') }}" class="d-flex gap-2">
+      <label class="visually-hidden" for="compare-group">{{ _('Group') }}</label>
+      <select id="compare-group" name="group" class="form-select form-select-sm"
+              data-autosubmit>
+        <option value="">{{ _('All authors I follow') }}</option>
+        {% for g in groups %}
+        <option value="{{ g.id }}" {% if group and group.id == g.id %}selected{% endif %}>
+          {{ _('Group: %(name)s', name=g.name) }}
+        </option>
+        {% endfor %}
+      </select>
+      <noscript><button class="btn btn-sm btn-outline-primary">{{ _('Show') }}</button></noscript>
+    </form>
+    {% endif %}
+  </div>
+
+  <div id="compare-table"
+       hx-get="{{ url_for('scrape.researcher_compare_table', group=group.id if group else None, sort=sort) }}"
+       hx-trigger="load" hx-swap="innerHTML">
+    {# The group form's sort field lives here: the table fragment replaces it
+       with the sort the table shows after a column click. #}
+    {% if groups %}<input type="hidden" name="sort" value="{{ sort }}" form="compare-form">{% endif %}
+    <div class="text-muted small py-4">
+      <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+      {{ _('Loading…') }}
+    </div>
+  </div>
+</div>
+{% endblock %}

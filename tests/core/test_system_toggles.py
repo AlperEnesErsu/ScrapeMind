@@ -187,3 +187,37 @@ def test_unchecked_toggle_persists_as_false(admin_client, db):
         follow_redirects=True,
     )
     assert get_system_setting(_KEY) is False
+
+
+# ----------------------------------------------------------------------------
+# Per-toggle default (researcher comparison is on unless an admin turns it off)
+# ----------------------------------------------------------------------------
+
+
+def _checkbox_tag(body: str, key: str) -> str:
+    import re
+
+    match = re.search(rf'<input[^>]*id="{key}"[^>]*>', body)
+    assert match, f"no checkbox for {key}"
+    return match.group(0)
+
+
+def test_register_accepts_default():
+    register_system_toggle(_KEY, label="X", default=True)
+    assert toggle_registry._TOGGLES[_KEY].default is True
+    register_system_toggle(_KEY, label="X")
+    assert toggle_registry._TOGGLES[_KEY].default is False
+
+
+def test_default_true_toggle_renders_checked_on_fresh_install(admin_client):
+    register_system_toggle(_KEY, label="Synthetic toggle", default=True)
+
+    body = admin_client.get("/settings/system").get_data(as_text=True)
+    assert "checked" in _checkbox_tag(body, _KEY)
+
+
+def test_default_false_toggle_renders_unchecked_on_fresh_install(admin_client):
+    register_system_toggle(_KEY, label="Synthetic toggle")
+
+    body = admin_client.get("/settings/system").get_data(as_text=True)
+    assert "checked" not in _checkbox_tag(body, _KEY)

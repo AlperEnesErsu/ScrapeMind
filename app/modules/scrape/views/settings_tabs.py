@@ -195,6 +195,7 @@ def _authors_ctx():
         MAX_AUTHOR_GROUPS,
         MAX_GROUP_MEMBERS,
         MAX_USER_AUTHORS,
+        compare_enabled,
         list_author_groups,
         list_group_members,
         list_user_authors,
@@ -234,6 +235,8 @@ def _authors_ctx():
         # rendered once per group from one shared form instance, producing
         # duplicate `id="years"` markup across group panels.
         "year_choices": list(range(REPORT_MIN_YEARS, REPORT_MAX_YEARS + 1)),
+        # The comparison needs "you", i.e. a verified ORCID (followed or not).
+        "compare_link": bool(own) and compare_enabled(),
     }
 
 
@@ -287,6 +290,17 @@ def _register_system_toggles():
         ),
         credentials_ok=lambda: bool(os.getenv("SCOPUS_API_KEY")),
         missing_credentials_hint="Set SCOPUS_API_KEY (and SCOPUS_INSTTOKEN off campus).",
+    )
+    # On out of the box: it calls nothing metered beyond the OpenAlex budget
+    # every other feature already shares, and an admin can turn it off.
+    register_system_toggle(
+        "researcher_compare_enabled",
+        label="Researcher comparison",
+        help_text=(
+            "Let researchers with a verified ORCID compare their OpenAlex metrics "
+            "with the authors they follow."
+        ),
+        default=True,
     )
 
 
