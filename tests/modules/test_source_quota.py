@@ -7,7 +7,7 @@ test the mock instead of the guarantee.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -157,7 +157,7 @@ def test_a_new_window_starts_from_zero(app, db, metered, monkeypatch):
     monkeypatch.setattr(
         ratelimit,
         "quota_window_start",
-        lambda now=None: real_start(datetime(2026, 12, 31, tzinfo=UTC)),
+        lambda now=None: real_start(datetime.now(UTC) + timedelta(days=7)),
     )
     assert ratelimit.consume_quota(_SRC) is True
     assert SourceQuotaUsage.query.filter_by(source_name=_SRC).count() == 2
