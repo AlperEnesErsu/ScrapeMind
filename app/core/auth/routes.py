@@ -183,7 +183,8 @@ def totp_cancel():
     return redirect(url_for("auth.login"))
 
 
-@auth_bp.route("/logout")
+# POST only: behind a GET, any page could sign a visitor out with an <img> tag.
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
     key = get_current_key()
     if key:
