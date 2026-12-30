@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 import structlog
+from flask_babel import gettext as _
 from sqlalchemy import desc
 
 from app.core.models.user import User
@@ -194,21 +195,21 @@ def build_timeline(user: User, *, limit: int = 40) -> list[TimelineEvent]:
         user,
         "scrape",
         KIND_SCRAPE,
-        lambda r: "Manuel tarama" if r.trigger == "manual" else "Otomatik tarama",
+        lambda r: _("Manual scan") if r.trigger == "manual" else _("Automatic scan"),
         limit,
     )
     # Patent scans get their own event kind rather than folding into the scrape
     # runs: a patent run is a separate ScanRun (see `scrape_patents_for_user`),
-    # and showing both as "tarama" would make two rows look like a duplicate.
+    # and showing both as "scan" would make two rows look like a duplicate.
     events += _scan_run_events(
         user,
         "patents",
         KIND_PATENT_SCAN,
-        lambda r: "Manuel patent taraması" if r.trigger == "manual" else "Patent taraması",
+        lambda r: _("Manual patent scan") if r.trigger == "manual" else _("Patent scan"),
         limit,
     )
     events += _scan_run_events(
-        user, "authors", KIND_AUTHOR_SCAN, lambda r: "Takip edilen yazarlar", limit
+        user, "authors", KIND_AUTHOR_SCAN, lambda r: _("Followed authors"), limit
     )
     events += _note_events(user, limit)
     events += _favorite_events(user, limit)
