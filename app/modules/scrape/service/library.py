@@ -53,6 +53,18 @@ def _contains_pattern(q: str) -> str:
     return f"%{escaped}%"
 
 
+#: What the Discover feed can be ordered by. The keys are URL values.
+FEED_SORTS = {
+    "published": NEWEST_FIRST,
+    "added": desc(UserPaper.created_at),
+    # An unknown citation count is not a high one.
+    "cited": desc(Paper.cited_by_count).nulls_last(),
+}
+
+#: `Paper.kind` is NULL for academic papers; this is the name filters use for it.
+PAPER_KIND = "paper"
+
+
 def list_user_papers(
     user: User,
     *,
@@ -63,7 +75,36 @@ def list_user_papers(
     quartiles: tuple[str, ...] | None = None,
     semantic: bool = False,
 ) -> list[UserPaper]:
-    """List a user's surfaced papers.
+    """The first `limit` rows of `feed_papers_query`.
+
+    `kinds` restricts to specific `Paper.kind` values (e.g. `("video",
+    "news")`).
+
+    `quartiles` restricts to papers whose journal carries one of the given
+    SJR quartiles (e.g. `("Q1",)`).
+    """
+    query = feed_papers_query(user, view=view, q=q, semantic=semantic)
+    if kinds:
+        query = query.filter(Paper.kind.in_(kinds))
+    if quartiles:
+        query = _in_quartiles(query, quartiles)
+    return query.limit(limit).all()
+
+
+def feed_papers_query(
+    user: User,
+    *,
+    view: str = "discover",
+    q: str | None = None,
+    semantic: bool = False,
+    source: str | None = None,
+    kind: str | None = None,
+    keyword: str | None = None,
+    quartile: str | None = None,
+    unseen: bool = False,
+    sort: str | None = None,
+):
+    """A user's surfaced papers, as a query the caller can `.paginate()`.
 
     Views:
         * "discover" — feed, hides dismissed rows
@@ -73,85 +114,62 @@ def list_user_papers(
 
     `q` is an optional search term. If `semantic=True`, pgvector cosine distance
     is used to retrieve semantically related papers even when keywords do not
-    literally match.
+    literally match, and ranks them unless `sort` asks for another order.
 
-    `kinds` restricts to specific `Paper.kind` values (e.g. `("video",
-    "news")`).
-
-    `quartiles` restricts to papers whose journal carries one of the given
-    SJR quartiles (e.g. `("Q1",)`).
+    The other filters are ANDed; each is skipped when empty. `kind` takes a
+    `Paper.kind` value or `PAPER_KIND`. `sort` is a `FEED_SORTS` key.
     """
-    from sqlalchemy.orm import joinedload, selectinload
-
-    query = (
-        _user_papers_query(user, view)
-        .join(Paper)
-        .options(
-            selectinload(UserPaper.notes),
-            joinedload(UserPaper.paper).joinedload(Paper.video_summary),
-            joinedload(UserPaper.paper).joinedload(Paper.journal),
-        )
-    )
-    if kinds:
-        query = query.filter(Paper.kind.in_(kinds))
-    if quartiles:
-        query = query.join(Journal, Paper.issn_l == Journal.issn_l).filter(
-            Journal.sjr_quartile.in_(quartiles)
-        )
+    query = _with_card_relations(_user_papers_query(user, view).join(Paper))
 
     q = (q or "").strip()
-    is_semantic_active = False
+    ranked = False
     if q and semantic:
-        from app.modules.scrape.embedding_service import (
-            current_embedding_model,
-            get_embedding,
-        )
+        query, ranked = _apply_semantic_search(query, q, user)
+    if q and not ranked:
+        query = query.filter(db.or_(*_text_match(_contains_pattern(q), include_authors=True)))
+    if source:
+        query = query.filter(Paper.source == source)
+    if kind == PAPER_KIND:
+        query = query.filter(Paper.kind.is_(None))
+    elif kind:
+        query = query.filter(Paper.kind == kind)
+    if keyword:
+        query = query.filter(UserPaper.matched_keyword == keyword)
+    if quartile:
+        query = _in_quartiles(query, (quartile,))
+    if unseen:
+        query = query.filter(UserPaper.seen_at.is_(None))
 
-        query_vector = get_embedding(q, user=user)
-        if query_vector is not None:
-            is_semantic_active = True
-            like = _contains_pattern(q)
-            # Only vectors this query vector can be compared with.
-            comparable = db.and_(
-                Paper.embedding.is_not(None),
-                Paper.embedding_model == current_embedding_model(),
-            )
-            query = query.filter(
-                db.or_(
-                    db.and_(comparable, Paper.embedding.cosine_distance(query_vector) < 0.70),
-                    db.func.lower(Paper.title).like(like, escape="\\"),
-                    db.func.lower(Paper.abstract).like(like, escape="\\"),
-                    db.func.lower(UserPaper.matched_keyword).like(like, escape="\\"),
-                    db.func.lower(Paper.fulltext).like(like, escape="\\"),
-                )
-            ).order_by(
-                db.case(
-                    (comparable, Paper.embedding.cosine_distance(query_vector)),
-                    else_=1.0,
-                ).asc(),
-                NEWEST_FIRST,
-            )
+    if sort in FEED_SORTS:
+        query = query.order_by(None).order_by(FEED_SORTS[sort], NEWEST_FIRST)
+    elif not ranked:
+        query = query.order_by(NEWEST_FIRST)
+    # `id` last: a scan writes many rows with one date and one timestamp, and
+    # without a unique key Postgres may put a row on two pages and drop another.
+    return query.order_by(desc(UserPaper.created_at), desc(UserPaper.id))
 
-    if q and not is_semantic_active:
-        like = _contains_pattern(q)
-        query = query.filter(
-            db.or_(
-                db.func.lower(Paper.title).like(like, escape="\\"),
-                db.func.lower(Paper.abstract).like(like, escape="\\"),
-                db.func.lower(UserPaper.matched_keyword).like(like, escape="\\"),
-                db.func.lower(db.cast(Paper.authors, db.String)).like(like, escape="\\"),
-                # Full text, for the papers whose licence let us keep it.
-                # NULL for every other row, and `like` on NULL is NULL rather
-                # than an error, so this simply never matches there -- no
-                # extra guard needed, and no claim that the corpus is complete.
-                db.func.lower(Paper.fulltext).like(like, escape="\\"),
-            )
-        )
 
-    if not is_semantic_active:
-        query = query.order_by(NEWEST_FIRST, desc(UserPaper.created_at))
+def feed_filter_options(user: User, view: str) -> dict[str, list[str]]:
+    """The sources, interests and kinds present in one view, so the feed never
+    offers a filter that can only come back empty."""
+    rows = (
+        _user_papers_query(user, view)
+        .join(Paper)
+        .with_entities(Paper.source, UserPaper.matched_keyword, Paper.kind)
+        .distinct()
+        .all()
+    )
+    return {
+        "sources": sorted({source for source, _, _ in rows}),
+        "keywords": sorted({keyword for _, keyword, _ in rows if keyword}, key=str.casefold),
+        "kinds": sorted({kind or PAPER_KIND for _, _, kind in rows}),
+    }
 
-    return query.limit(limit).all()
+
+def _in_quartiles(query, quartiles: tuple[str, ...]):
+    return query.join(Journal, Paper.issn_l == Journal.issn_l).filter(
+        Journal.sjr_quartile.in_(quartiles)
+    )
 
 
 def list_user_papers_in_window(
@@ -262,16 +280,21 @@ def _live_library_query(user: User):
     """The user's non-dismissed papers, with the relations the paper card reads
     eager-loaded (same N+1 guard as list_user_papers — this feeds
     scrape/_paper_card.html via library/search.html too)."""
+    return _with_card_relations(
+        UserPaper.query.filter(UserPaper.user_id == user.id, UserPaper.dismissed_at.is_(None)).join(
+            Paper
+        )
+    )
+
+
+def _with_card_relations(query):
+    """Eager-load what scrape/_paper_card.html reads, or every card is a query."""
     from sqlalchemy.orm import joinedload, selectinload
 
-    return (
-        UserPaper.query.filter(UserPaper.user_id == user.id, UserPaper.dismissed_at.is_(None))
-        .join(Paper)
-        .options(
-            selectinload(UserPaper.notes),
-            joinedload(UserPaper.paper).joinedload(Paper.video_summary),
-            joinedload(UserPaper.paper).joinedload(Paper.journal),
-        )
+    return query.options(
+        selectinload(UserPaper.notes),
+        joinedload(UserPaper.paper).joinedload(Paper.video_summary),
+        joinedload(UserPaper.paper).joinedload(Paper.journal),
     )
 
 

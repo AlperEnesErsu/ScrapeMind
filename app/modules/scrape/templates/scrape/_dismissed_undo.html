@@ -4,7 +4,7 @@
   <div class="d-flex align-items-center gap-2 small text-muted">
     <i class="bi bi-eye-slash"></i>
     <span>{{ _('Hidden from your feed.') }}</span>
-    <button type="button" class="btn btn-sm action-btn ms-auto"
+    <button type="button" class="btn btn-sm btn-outline-secondary ms-auto"
             hx-post="{{ url_for('scrape.undismiss', user_paper_id=r.id) }}"
             hx-target="#card-{{ r.id }}" hx-swap="outerHTML"
             hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>

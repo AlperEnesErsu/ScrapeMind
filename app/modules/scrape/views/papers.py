@@ -13,9 +13,9 @@ from app.core.audit.middleware import log_action
 from app.modules.scrape import routes
 from app.modules.scrape.routes import scrape_bp
 from app.modules.scrape.service import (
+    FEED_SORTS,
     count_user_papers,
     get_user_paper,
-    list_user_papers,
     mark_seen,
 )
 
@@ -58,33 +58,81 @@ def _render_card(link, *, flash_msg=None, flash_kind=None):
 # ----------------------------------------------------------------------------
 
 
+#: Kinds the Discover filter knows how to name (`feed.html` holds the labels).
+_FEED_KINDS = ("paper", "news", "video", "github", "link", "patent", "social")
+_FEED_TABS = ("discover", "favorites", "dismissed")
+_FEED_PER_PAGE = 25
+#: Keeps OFFSET inside what Postgres accepts for a hand-typed page number.
+_FEED_MAX_PAGE = 100_000
+
+
+def _feed_filters() -> dict:
+    """The feed's filters from the query string. Choices with a fixed set of
+    values fall back to "not set"; source and interest are the reader's own
+    data, so they are kept and the page shows them even when nothing matches."""
+
+    def choice(name: str, allowed) -> str:
+        value = request.args.get(name, "").strip()
+        return value if value in allowed else ""
+
+    return {
+        "q": request.args.get("q", "").strip(),
+        "semantic": request.args.get("semantic") == "1",
+        "source": request.args.get("source", "").strip(),
+        "keyword": request.args.get("keyword", "").strip(),
+        "kind": choice("kind", _FEED_KINDS),
+        "quartile": choice("quartile", ("Q1", "Q2", "Q3", "Q4")),
+        "unseen": request.args.get("unseen") == "1",
+        "sort": choice("sort", FEED_SORTS),
+    }
+
+
 @scrape_bp.route("/")
 @login_required
 def feed():
     from app.modules.academic.service import list_user_keywords
-    from app.modules.scrape.service import scan_status_context, sources_card_context
+    from app.modules.scrape.service import (
+        feed_filter_options,
+        feed_papers_query,
+        scan_status_context,
+        sources_card_context,
+    )
 
     view = request.args.get("view", "discover")
     if view not in {"discover", "favorites", "dismissed", "all"}:
         view = "discover"
-    q = request.args.get("q", "").strip()
-    semantic = request.args.get("semantic") == "1"
-    rows = list_user_papers(current_user, limit=100, view=view, q=q or None, semantic=semantic)
-    counts = {
-        "discover": count_user_papers(current_user, view="discover"),
-        "favorites": count_user_papers(current_user, view="favorites"),
-    }
+    filters = _feed_filters()
+
+    query = feed_papers_query(current_user, view=view, **filters)
+    page = min(max(request.args.get("page", 1, type=int), 1), _FEED_MAX_PAGE)
+    results = query.paginate(page=page, per_page=_FEED_PER_PAGE, error_out=False)
+    if results.pages and page > results.pages:
+        # Hiding the last page's cards shortens the list under the reader.
+        results = query.paginate(page=results.pages, per_page=_FEED_PER_PAGE, error_out=False)
+
+    options = feed_filter_options(current_user, view)
+    # A filter that matches nothing here still has to show in its select.
+    for name, key in (("source", "sources"), ("keyword", "keywords"), ("kind", "kinds")):
+        if filters[name] and filters[name] not in options[key]:
+            options[key].append(filters[name])
+
     return render_template(
         "scrape/feed.html",
-        rows=rows,
+        results=results,
         view=view,
-        counts=counts,
-        q=q,
-        semantic=semantic,
-        user_keywords=list_user_keywords(current_user),
-        # For the sidebar `_sources_card.html`, which shows the next-scan time
-        # and the custom-feed counts. The scrape control itself lives in the
-        # dashboard header, not here.
+        counts={v: count_user_papers(current_user, view=v) for v in _FEED_TABS},
+        filters=filters,
+        options=options,
+        # Set filters only, for links that must carry them (tabs, clear).
+        filter_args={k: "1" if v is True else v for k, v in filters.items() if v},
+        # An order or a ranking mode narrows nothing; these do.
+        is_filtered=any(v for k, v in filters.items() if k not in ("sort", "semantic")),
+        folded_filter_count=sum(
+            bool(filters[k]) for k in ("source", "keyword", "kind", "quartile", "unseen")
+        ),
+        has_interests=bool(list_user_keywords(current_user)),
+        # `_sources_card.html`, folded behind "Manage sources": the next-scan
+        # time and the custom-feed counts.
         **scan_status_context(current_user),
         **sources_card_context(current_user),
     )

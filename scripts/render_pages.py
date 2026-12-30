@@ -30,6 +30,11 @@ from app.extensions import db  # noqa: E402
 PAGES = {
     "dashboard": "/",
     "discover": "/papers/",
+    # Every folded filter set and nothing matching: the count on the filter
+    # button, the filled selects and the "clear filters" empty state.
+    "discover-filtered": "/papers/?source=manual&kind=news&quartile=Q1&unseen=1",
+    # Hidden cards carry an undo button instead of the hide one.
+    "discover-hidden": "/papers/?view=dismissed",
     "library": "/library/",
     "tasks": "/admin/tasks/",
     "users": "/admin/users/",
@@ -85,6 +90,8 @@ def _ensure_a_paper(app, user_id: int) -> None:
     Idempotent, and the row is obviously synthetic so nobody mistakes it for
     scraped data.
     """
+    from datetime import UTC, datetime
+
     from app.modules.scrape.models import UserPaper
 
     with app.app_context():
@@ -98,6 +105,17 @@ def _ensure_a_paper(app, user_id: int) -> None:
         ).first()
         if seen is None:
             _add_fixture_paper(user_id, "ui-audit-fixture-seen", seen=True)
+        hidden = UserPaper.query.filter(
+            UserPaper.user_id == user_id, UserPaper.dismissed_at.isnot(None)
+        ).first()
+        if hidden is None:
+            link = db.session.get(UserPaper, _add_fixture_paper(user_id, "ui-audit-fixture-hidden"))
+            link.dismissed_at = datetime.now(UTC)
+            db.session.commit()
+        # One more than a Discover page holds, so its page links are audited.
+        live = UserPaper.query.filter_by(user_id=user_id, dismissed_at=None).count()
+        for i in range(live, 26):
+            _add_fixture_paper(user_id, f"ui-audit-fixture-page-{i}")
 
 
 def _add_fixture_paper(user_id: int, external_id: str, *, seen: bool = False) -> int:
